@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Strata FSM Demo</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; background: #f9fafb; }
+    h1 { color: #1e293b; }
+    .row { display: flex; gap: 1.5rem; margin-bottom: 1.5rem; }
+    .panel { flex: 1; border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; }
+    button { margin: 0.25rem; padding: 0.4rem 0.9rem; cursor: pointer; border: 1px solid #94a3b8; border-radius: 6px; background: #f1f5f9; font-size: 0.9rem; }
+    button:hover { background: #e2e8f0; }
+    .current { font-size: 1.6rem; font-weight: bold; color: #2563eb; margin: 0.5rem 0; }
+    .done { color: #16a34a; font-weight: bold; display: none; }
+    #history { height: 160px; overflow-y: auto; font-size: 0.82rem; font-family: monospace; background: #f8fafc; padding: 0.5rem; border-radius: 6px; border: 1px solid #e2e8f0; }
+    .diagram-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; }
+    select { padding: 0.3rem 0.6rem; border-radius: 6px; border: 1px solid #94a3b8; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <h1>Strata FSM Demo</h1>
+  <div style="margin-bottom:1rem">
+    <label>Machine: </label>
+    <select id="machineSelect" onchange="loadMachine()">
+      <option value="traffic">Traffic Light</option>
+      <option value="order">Order Process (Nested)</option>
+    </select>
+  </div>
+  <div class="row">
+    <div class="panel">
+      <h3 style="margin-top:0">Current State</h3>
+      <div class="current" id="currentState">-</div>
+      <div class="done" id="doneLabel">&#10003; Final State Reached</div>
+      <h3>Send Event</h3>
+      <div id="eventButtons"></div>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">Transition History</h3>
+      <div id="history"></div>
+    </div>
+  </div>
+  <div class="diagram-panel">
+    <h3 style="margin-top:0">State Diagram</h3>
+    <div id="diagram"></div>
+  </div>
+
+  <script>
+    mermaid.initialize({ startOnLoad: false, theme: 'default' });
+    const EVENTS = {
+      traffic: ['go', 'slow', 'stop'],
+      order: ['checkout', 'verify', 'deliver'],
+    };
+
+    async function loadMachine() {
+      const id = document.getElementById('machineSelect').value;
+      renderButtons(id);
+      await refreshState(id);
+      await renderDiagram(id);
+    }
+
+    async function refreshState(id) {
+      const r = await fetch('/api/machines');
+      const data = await r.json();
+      const m = data[id];
+      if (!m) return;
+      document.getElementById('currentState').textContent = m.current;
+      document.getElementById('doneLabel').style.display = m.done ? 'block' : 'none';
+      await refreshHistory(id);
+    }
+
+    async function refreshHistory(id) {
+      const r = await fetch('/api/history?machine=' + id);
+      const entries = await r.json();
+      const el = document.getElementById('history');
+      if (!entries || !entries.length) { el.innerHTML = '<em style="color:#94a3b8">No transitions yet</em>'; return; }
+      el.innerHTML = [...entries].reverse().map(e =>
+        `<div>${e.From} &rarr; <strong>${e.To}</strong> <span style="color:#64748b">[${e.Event}]</span></div>`
+      ).join('');
+    }
+
+    function renderButtons(id) {
+      const el = document.getElementById('eventButtons');
+      el.innerHTML = (EVENTS[id] || []).map(ev =>
+        `<button onclick="sendEvent('${ev}')">${ev}</button>`
+      ).join('');
+    }
+
+    async function sendEvent(event) {
+      const id = document.getElementById('machineSelect').value;
+      await fetch('/api/send?machine=' + id + '&event=' + event);
+      await refreshState(id);
+    }
+
+    async function renderDiagram(id) {
+      const r = await fetch('/api/mermaid?machine=' + id);
+      const code = await r.text();
+      const el = document.getElementById('diagram');
+      el.innerHTML = '';
+      try {
+        const uid = 'fsm' + id + Math.floor(Math.random() * 1e6);
+        const { svg } = await mermaid.render(uid, code);
+        el.innerHTML = svg;
+      } catch(e) {
+        el.textContent = code;
+      }
+    }
+
+    loadMachine();
+  </script>
+</body>
+</html>
