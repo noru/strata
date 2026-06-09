@@ -29,13 +29,18 @@ func main() {
 
 func listMachines(w http.ResponseWriter, r *http.Request) {
 	type stateInfo struct {
-		ID      string `json:"id"`
-		Current string `json:"current"`
-		Done    bool   `json:"done"`
+		ID         string `json:"id"`
+		Current    string `json:"current"`
+		Done       bool   `json:"done"`
+		SubCurrent string `json:"subCurrent,omitempty"`
 	}
 	result := map[string]stateInfo{}
 	for id, m := range machines {
-		result[id] = stateInfo{ID: id, Current: m.Current(), Done: m.IsFinished()}
+		info := stateInfo{ID: id, Current: m.Current(), Done: m.IsFinished()}
+		if sub := m.SubMachine(); sub != nil {
+			info.SubCurrent = sub.Current()
+		}
+		result[id] = info
 	}
 	writeJSON(w, result)
 }
@@ -49,7 +54,13 @@ func sendEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := m.Send(fsm.Event{Name: eventName})
+	if err == fsm.ErrTransitionNotFound && m.SubMachine() != nil {
+		err = m.SendToSub(fsm.Event{Name: eventName})
+	}
 	resp := map[string]any{"current": m.Current(), "done": m.IsFinished()}
+	if sub := m.SubMachine(); sub != nil {
+		resp["subCurrent"] = sub.Current()
+	}
 	if err != nil {
 		resp["error"] = err.Error()
 	}

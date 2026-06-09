@@ -31,6 +31,7 @@
     <div class="panel">
       <h3 style="margin-top:0">Current State</h3>
       <div class="current" id="currentState">-</div>
+      <div id="subState" style="font-size:0.95rem;color:#64748b;display:none">Sub-machine: <strong id="subStateName"></strong></div>
       <div class="done" id="doneLabel">&#10003; Final State Reached</div>
       <h3>Send Event</h3>
       <div id="eventButtons"></div>
@@ -66,6 +67,13 @@
       if (!m) return;
       document.getElementById('currentState').textContent = m.current;
       document.getElementById('doneLabel').style.display = m.done ? 'block' : 'none';
+      const subEl = document.getElementById('subState');
+      if (m.subCurrent) {
+        subEl.style.display = 'block';
+        document.getElementById('subStateName').textContent = m.subCurrent;
+      } else {
+        subEl.style.display = 'none';
+      }
       await refreshHistory(id);
     }
 
