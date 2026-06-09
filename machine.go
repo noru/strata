@@ -175,3 +175,10 @@ func (m *Machine) runActions(actions []Action, ctx *Context) {
 		}
 	}
 }
+
+// History returns the history recorder, or nil if not configured.
+func (m *Machine) History() *History {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.history
+}

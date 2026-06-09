@@ -40,3 +40,12 @@ func (h *History) Entries() []HistoryEntry {
 	copy(out, h.entries)
 	return out
 }
+
+// EventSequence returns the ordered list of event names for playback.
+func (h *History) EventSequence() []string {
+	out := make([]string, len(h.entries))
+	for i, e := range h.entries {
+		out[i] = e.Event
+	}
+	return out
+}
