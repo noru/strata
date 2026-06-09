@@ -1,0 +1,177 @@
+package fsm
+
+import "sync"
+
+// Machine is the core finite state machine.
+type Machine struct {
+	id          string
+	states      map[string]*State
+	transitions []*Transition
+	current     string
+	started     bool
+	hooks       *Hooks
+	history     *History
+	opts        options
+	mu          sync.RWMutex
+}
+
+// New creates a new Machine with the given id.
+func New(id string, optFns ...Option) *Machine {
+	m := &Machine{
+		id:     id,
+		states: make(map[string]*State),
+		hooks:  &Hooks{},
+	}
+	for _, fn := range optFns {
+		fn(&m.opts)
+	}
+	if m.opts.historyMaxSize > 0 {
+		m.history = newHistory(m.opts.historyMaxSize)
+	}
+	return m
+}
+
+// AddState registers a state. Returns error on duplicate.
+func (m *Machine) AddState(s *State) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, exists := m.states[s.ID]; exists {
+		return ErrDuplicateState
+	}
+	m.states[s.ID] = s
+	return nil
+}
+
+// AddTransition registers a transition.
+func (m *Machine) AddTransition(t *Transition) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.transitions = append(m.transitions, t)
+}
+
+// SetHooks replaces the hooks configuration.
+func (m *Machine) SetHooks(h *Hooks) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.hooks = h
+}
+
+// Start initialises the machine and enters the initial state.
+func (m *Machine) Start() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.started {
+		return ErrAlreadyStarted
+	}
+	initial, err := m.findInitial()
+	if err != nil {
+		return err
+	}
+	m.current = initial.ID
+	m.started = true
+	ctx := &Context{Machine: m, To: initial.ID, Data: map[string]any{}}
+	m.runActions(initial.OnEnter, ctx)
+	if m.hooks.OnEnterState != nil {
+		m.hooks.OnEnterState(initial, ctx)
+	}
+	return nil
+}
+
+// Current returns the current state ID.
+func (m *Machine) Current() string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.current
+}
+
+// IsFinished returns true if the machine is in a final state.
+func (m *Machine) IsFinished() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	s, ok := m.states[m.current]
+	return ok && s.IsFinal
+}
+
+// ID returns the machine id.
+func (m *Machine) ID() string { return m.id }
+
+// Send processes an event and executes the first matching transition.
+func (m *Machine) Send(e Event) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.started {
+		return ErrNotStarted
+	}
+	cur := m.states[m.current]
+	if cur.IsFinal {
+		return ErrInFinalState
+	}
+	t := m.findTransition(m.current, e.Name)
+	if t == nil {
+		return ErrTransitionNotFound
+	}
+	ctx := &Context{
+		Event:   e,
+		Machine: m,
+		From:    m.current,
+		To:      t.To,
+		Data:    map[string]any{},
+	}
+	if m.hooks.BeforeTransition != nil {
+		if err := m.hooks.BeforeTransition(ctx); err != nil {
+			return err
+		}
+	}
+	for _, g := range t.Guards {
+		if !g(ctx) {
+			return ErrGuardRejected
+		}
+	}
+	if m.hooks.OnExitState != nil {
+		m.hooks.OnExitState(cur, ctx)
+	}
+	m.runActions(cur.OnExit, ctx)
+	m.runActions(t.Actions, ctx)
+	next := m.states[t.To]
+	m.current = t.To
+	m.runActions(next.OnEnter, ctx)
+	if m.hooks.OnEnterState != nil {
+		m.hooks.OnEnterState(next, ctx)
+	}
+	if m.history != nil {
+		m.history.record(m.id, ctx.From, ctx.To, e.Name, nil)
+	}
+	if m.hooks.AfterTransition != nil {
+		m.hooks.AfterTransition(ctx)
+	}
+	if next.IsFinal && m.hooks.OnFinalState != nil {
+		m.hooks.OnFinalState(next, ctx)
+	}
+	return nil
+}
+
+func (m *Machine) findInitial() (*State, error) {
+	for _, s := range m.states {
+		if s.IsInitial {
+			return s, nil
+		}
+	}
+	return nil, ErrNoInitialState
+}
+
+func (m *Machine) findTransition(from, event string) *Transition {
+	for _, t := range m.transitions {
+		if t.From == from && t.Event == event {
+			return t
+		}
+	}
+	return nil
+}
+
+func (m *Machine) runActions(actions []Action, ctx *Context) {
+	for _, a := range actions {
+		if err := a(ctx); err != nil && m.hooks.OnError != nil {
+			m.hooks.OnError(err, ctx)
+		}
+	}
+}
