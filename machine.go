@@ -183,3 +183,23 @@ func (m *Machine) History() *History {
 	defer m.mu.RUnlock()
 	return m.history
 }
+
+// States returns a snapshot of all registered states.
+func (m *Machine) States() []*State {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]*State, 0, len(m.states))
+	for _, s := range m.states {
+		out = append(out, s)
+	}
+	return out
+}
+
+// Transitions returns a snapshot of all registered transitions.
+func (m *Machine) Transitions() []*Transition {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]*Transition, len(m.transitions))
+	copy(out, m.transitions)
+	return out
+}
