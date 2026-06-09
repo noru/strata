@@ -22,7 +22,7 @@ func buildNestedMachine() *fsm.Machine {
 	})
 	parent.AddState(&fsm.State{ID: "finished", IsFinal: true})
 	parent.AddTransition(&fsm.Transition{From: "idle", To: "active", Event: "activate"})
-	parent.AddTransition(&fsm.Transition{From: "active", To: "finished", Event: "sub_done"})
+	parent.AddTransition(&fsm.Transition{From: "active", To: "finished", Event: "sub_complete"})
 	return parent
 }
 

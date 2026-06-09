@@ -103,7 +103,7 @@ func TestNestedFSMIntegration(t *testing.T) {
 		State("payment", fsm.WithSubMachine(sub)).
 		State("complete", fsm.AsFinal()).
 		Transition("cart", "payment", "checkout").
-		Transition("payment", "complete", "sub_done").
+		Transition("payment", "complete", "sub_processed").
 		Build()
 
 	_ = parent.Start()

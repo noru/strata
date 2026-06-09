@@ -12,7 +12,8 @@ func (m *Machine) SubMachine() *Machine {
 }
 
 // SendToSub forwards an event to the current state's sub-machine.
-// If the sub-machine reaches a final state, the parent receives a "sub_done" event.
+// When the sub-machine reaches a final state, the parent receives "sub_<finalStateID>"
+// (e.g. sub-machine ending in "verified" triggers "sub_verified" on the parent).
 func (m *Machine) SendToSub(e Event) error {
 	sub := m.SubMachine()
 	if sub == nil {
@@ -27,7 +28,7 @@ func (m *Machine) SendToSub(e Event) error {
 		return err
 	}
 	if sub.IsFinished() {
-		return m.Send(Event{Name: "sub_done"})
+		return m.Send(Event{Name: "sub_" + sub.Current()})
 	}
 	return nil
 }
