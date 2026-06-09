@@ -16,6 +16,10 @@
     #history { height: 160px; overflow-y: auto; font-size: 0.82rem; font-family: monospace; background: #f8fafc; padding: 0.5rem; border-radius: 6px; border: 1px solid #e2e8f0; }
     .diagram-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; }
     select { padding: 0.3rem 0.6rem; border-radius: 6px; border: 1px solid #94a3b8; font-size: 0.95rem; }
+    .btn-reset { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
+    .btn-reset:hover { background: #fee2e2; }
+    #toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #dc2626; color: white; padding: 0.5rem 1.2rem; border-radius: 8px; font-size: 0.9rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+    #toast.show { opacity: 1; }
   </style>
 </head>
 <body>
@@ -35,12 +39,14 @@
       <div class="done" id="doneLabel">&#10003; Final State Reached</div>
       <h3>Send Event</h3>
       <div id="eventButtons"></div>
+      <button class="btn-reset" style="margin-top:0.75rem" onclick="resetMachine()">↺ Reset</button>
     </div>
     <div class="panel">
       <h3 style="margin-top:0">Transition History</h3>
       <div id="history"></div>
     </div>
   </div>
+  <div id="toast"></div>
   <div class="diagram-panel">
     <h3 style="margin-top:0">State Diagram</h3>
     <div id="diagram"></div>
@@ -94,9 +100,28 @@
       ).join('');
     }
 
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
     async function sendEvent(event) {
       const id = document.getElementById('machineSelect').value;
-      await fetch('/api/send?machine=' + id + '&event=' + event);
+      const r = await fetch('/api/send?machine=' + id + '&event=' + event);
+      const data = await r.json();
+      if (data.error) {
+        showToast('Invalid event "' + event + '": ' + data.error);
+      }
+      await refreshState(id);
+    }
+
+    async function resetMachine() {
+      const id = document.getElementById('machineSelect').value;
+      await fetch('/api/reset?machine=' + id);
       await refreshState(id);
     }
 

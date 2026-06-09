@@ -13,12 +13,19 @@ import (
 
 var machines = map[string]*fsm.Machine{}
 
+var builders = map[string]func() *fsm.Machine{
+	"traffic": examples.BuildTrafficLight,
+	"order":   examples.BuildOrderFSM,
+}
+
 func main() {
-	machines["traffic"] = examples.BuildTrafficLight()
-	machines["order"] = examples.BuildOrderFSM()
+	for id, build := range builders {
+		machines[id] = build()
+	}
 
 	http.HandleFunc("/api/machines", listMachines)
 	http.HandleFunc("/api/send", sendEvent)
+	http.HandleFunc("/api/reset", resetMachine)
 	http.HandleFunc("/api/history", getHistory)
 	http.HandleFunc("/api/mermaid", getMermaid)
 	http.Handle("/", http.FileServer(http.Dir("static")))
@@ -65,6 +72,17 @@ func sendEvent(w http.ResponseWriter, r *http.Request) {
 		resp["error"] = err.Error()
 	}
 	writeJSON(w, resp)
+}
+
+func resetMachine(w http.ResponseWriter, r *http.Request) {
+	machineID := r.URL.Query().Get("machine")
+	build, ok := builders[machineID]
+	if !ok {
+		http.Error(w, "machine not found", http.StatusNotFound)
+		return
+	}
+	machines[machineID] = build()
+	writeJSON(w, map[string]any{"ok": true})
 }
 
 func getHistory(w http.ResponseWriter, r *http.Request) {
