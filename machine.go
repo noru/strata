@@ -134,6 +134,7 @@ func (m *Machine) Send(e Event) error {
 	m.runActions(t.Actions, ctx)
 	next := m.states[t.To]
 	m.current = t.To
+	m.startSubMachineIfNeeded(next)
 	m.runActions(next.OnEnter, ctx)
 	if m.hooks.OnEnterState != nil {
 		m.hooks.OnEnterState(next, ctx)

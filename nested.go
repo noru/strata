@@ -1,0 +1,40 @@
+package fsm
+
+// SubMachine returns the active sub-machine if the current state has one.
+func (m *Machine) SubMachine() *Machine {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	cur, ok := m.states[m.current]
+	if !ok || cur.SubMachine == nil {
+		return nil
+	}
+	return cur.SubMachine
+}
+
+// SendToSub forwards an event to the current state's sub-machine.
+// If the sub-machine reaches a final state, the parent receives a "sub_done" event.
+func (m *Machine) SendToSub(e Event) error {
+	sub := m.SubMachine()
+	if sub == nil {
+		return ErrStateNotFound
+	}
+	if !sub.started {
+		if err := sub.Start(); err != nil {
+			return err
+		}
+	}
+	if err := sub.Send(e); err != nil {
+		return err
+	}
+	if sub.IsFinished() {
+		return m.Send(Event{Name: "sub_done"})
+	}
+	return nil
+}
+
+// startSubMachineIfNeeded auto-starts a sub-machine when entering its parent state.
+func (m *Machine) startSubMachineIfNeeded(state *State) {
+	if state.SubMachine != nil && !state.SubMachine.started {
+		_ = state.SubMachine.Start()
+	}
+}
