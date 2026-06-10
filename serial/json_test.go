@@ -2,6 +2,7 @@ package serial_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	fsm "github.com/noru/strata"
@@ -34,6 +35,38 @@ func TestMarshalUnmarshal(t *testing.T) {
 	_ = m2.Send(fsm.Event{Name: "confirm"})
 	if m2.Current() != "processing" {
 		t.Errorf("current = %q, want processing", m2.Current())
+	}
+}
+
+func TestMarshalIndent(t *testing.T) {
+	m, _ := fsm.NewBuilder("indent").
+		State("a", fsm.AsInitial()).
+		State("b", fsm.AsFinal()).
+		Transition("a", "b", "go").
+		Build()
+	data, err := serial.MarshalIndent(m)
+	if err != nil {
+		t.Fatalf("MarshalIndent: %v", err)
+	}
+	// indented output must contain newlines
+	if !strings.Contains(string(data), "\n") {
+		t.Error("expected indented JSON with newlines")
+	}
+	// must still be parseable
+	m2, err := serial.Unmarshal(data)
+	if err != nil {
+		t.Fatalf("Unmarshal of indented JSON: %v", err)
+	}
+	_ = m2.Start()
+	if m2.Current() != "a" {
+		t.Errorf("current = %q, want a", m2.Current())
+	}
+}
+
+func TestUnmarshalInvalidJSON(t *testing.T) {
+	_, err := serial.Unmarshal([]byte(`not json`))
+	if err == nil {
+		t.Error("expected error for invalid JSON, got nil")
 	}
 }
 

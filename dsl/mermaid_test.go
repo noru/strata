@@ -185,3 +185,29 @@ func TestMermaidFinalState(t *testing.T) {
 		t.Errorf("missing final state marker, got:\n%s", out)
 	}
 }
+
+func TestDeepNestedCompositeState(t *testing.T) {
+	// OUTER contains INNER — exercises collectBlock depth++ and inner-} append paths.
+	input := `stateDiagram-v2
+    state OUTER {
+        state INNER {
+            [*] --> x
+        }
+        [*] --> INNER
+    }
+    [*] --> OUTER`
+	m, err := dsl.FromMermaidAs(input, "deep")
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	_ = m.Start()
+	if m.Current() != "OUTER" {
+		t.Errorf("current = %q, want OUTER", m.Current())
+	}
+	if m.SubMachine() == nil {
+		t.Fatal("OUTER should have a sub-machine")
+	}
+	if m.SubMachine().Current() != "INNER" {
+		t.Errorf("sub current = %q, want INNER", m.SubMachine().Current())
+	}
+}

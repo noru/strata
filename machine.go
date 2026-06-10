@@ -69,6 +69,7 @@ func (m *Machine) Start() error {
 	}
 	m.current = initial.ID
 	m.started = true
+	m.startSubMachineIfNeeded(initial)
 	ctx := &Context{Machine: m, To: initial.ID, Data: map[string]any{}}
 	m.runActions(initial.OnEnter, ctx)
 	if m.hooks.OnEnterState != nil {

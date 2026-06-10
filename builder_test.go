@@ -27,6 +27,57 @@ func TestBuilderBasic(t *testing.T) {
 	}
 }
 
+func TestTransitionWithActions(t *testing.T) {
+	called := false
+	m, err := fsm.NewBuilder("with-actions").
+		State("a", fsm.AsInitial()).
+		State("b").
+		TransitionWithActions("a", "b", "go",
+			[]fsm.Action{func(ctx *fsm.Context) error { called = true; return nil }},
+		).
+		Build()
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	_ = m.Start()
+	_ = m.Send(fsm.Event{Name: "go"})
+	if !called {
+		t.Error("transition action was not called")
+	}
+	if m.Current() != "b" {
+		t.Errorf("current = %q, want b", m.Current())
+	}
+}
+
+func TestTransitionWithActionsAndGuard(t *testing.T) {
+	m, err := fsm.NewBuilder("guarded-action").
+		State("a", fsm.AsInitial()).
+		State("b").
+		TransitionWithActions("a", "b", "go",
+			[]fsm.Action{func(ctx *fsm.Context) error { return nil }},
+			func(ctx *fsm.Context) bool { return false },
+		).
+		Build()
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	_ = m.Start()
+	err = m.Send(fsm.Event{Name: "go"})
+	if err != fsm.ErrGuardRejected {
+		t.Errorf("expected ErrGuardRejected, got %v", err)
+	}
+}
+
+func TestBuilderDuplicateStateFails(t *testing.T) {
+	_, err := fsm.NewBuilder("dup").
+		State("a", fsm.AsInitial()).
+		State("a").
+		Build()
+	if err == nil {
+		t.Error("expected error for duplicate state, got nil")
+	}
+}
+
 func TestBuilderWithHooks(t *testing.T) {
 	entered := ""
 	m, err := fsm.NewBuilder("hook-builder").

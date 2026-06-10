@@ -1,6 +1,7 @@
 package fsm_test
 
 import (
+	"errors"
 	"testing"
 
 	fsm "github.com/noru/strata"
@@ -66,5 +67,54 @@ func TestMachineDoubleStart(t *testing.T) {
 	err := m.Start()
 	if err != fsm.ErrAlreadyStarted {
 		t.Errorf("expected ErrAlreadyStarted, got %v", err)
+	}
+}
+
+func TestAddStateDuplicate(t *testing.T) {
+	m := fsm.New("dup")
+	_ = m.AddState(&fsm.State{ID: "a"})
+	err := m.AddState(&fsm.State{ID: "a"})
+	if err != fsm.ErrDuplicateState {
+		t.Errorf("expected ErrDuplicateState, got %v", err)
+	}
+}
+
+func TestStartNoInitialState(t *testing.T) {
+	m := fsm.New("no-initial")
+	_ = m.AddState(&fsm.State{ID: "a"})
+	err := m.Start()
+	if err != fsm.ErrNoInitialState {
+		t.Errorf("expected ErrNoInitialState, got %v", err)
+	}
+}
+
+func TestSendBeforeStart(t *testing.T) {
+	m := buildSimpleMachine()
+	err := m.Send(fsm.Event{Name: "start"})
+	if err != fsm.ErrNotStarted {
+		t.Errorf("expected ErrNotStarted, got %v", err)
+	}
+}
+
+func TestActionErrorTriggersOnError(t *testing.T) {
+	var caught error
+	m := fsm.New("action-err")
+	m.AddState(&fsm.State{ID: "a", IsInitial: true})
+	m.AddState(&fsm.State{ID: "b"})
+	m.AddTransition(&fsm.Transition{
+		From:  "a",
+		To:    "b",
+		Event: "go",
+		Actions: []fsm.Action{
+			func(ctx *fsm.Context) error { return errors.New("action failed") },
+		},
+	})
+	m.SetHooks(&fsm.Hooks{
+		OnError: func(err error, ctx *fsm.Context) { caught = err },
+	})
+	_ = m.Start()
+	_ = m.Send(fsm.Event{Name: "go"})
+	if caught == nil || caught.Error() != "action failed" {
+		t.Errorf("expected OnError to receive action error, got %v", caught)
 	}
 }

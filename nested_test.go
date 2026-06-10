@@ -52,6 +52,27 @@ func TestNestedEventForwarding(t *testing.T) {
 	}
 }
 
+func TestSendToSubNoSubMachine(t *testing.T) {
+	m := fsm.New("no-sub")
+	m.AddState(&fsm.State{ID: "idle", IsInitial: true})
+	_ = m.Start()
+	err := m.SendToSub(fsm.Event{Name: "anything"})
+	if err != fsm.ErrStateNotFound {
+		t.Errorf("expected ErrStateNotFound, got %v", err)
+	}
+}
+
+func TestSubMachineBeforeStart(t *testing.T) {
+	sub := fsm.New("sub")
+	sub.AddState(&fsm.State{ID: "s", IsInitial: true})
+	m := fsm.New("parent")
+	m.AddState(&fsm.State{ID: "a", IsInitial: true, SubMachine: sub})
+	// before Start, current="" which is not in states map → SubMachine returns nil
+	if m.SubMachine() != nil {
+		t.Error("expected nil SubMachine before Start")
+	}
+}
+
 func TestNestedSubMachineCompletion(t *testing.T) {
 	parent := buildNestedMachine()
 	_ = parent.Start()
