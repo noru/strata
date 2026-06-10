@@ -8,7 +8,7 @@ type Machine struct {
 	states      map[string]*State
 	transitions []*Transition
 	current     string
-	started     bool
+	started     int
 	hooks       *Hooks
 	history     *History
 	opts        options
@@ -60,7 +60,7 @@ func (m *Machine) SetHooks(h *Hooks) {
 func (m *Machine) Start() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.started {
+	if m.current != "" {
 		return ErrAlreadyStarted
 	}
 	initial, err := m.findInitial()
@@ -68,7 +68,7 @@ func (m *Machine) Start() error {
 		return err
 	}
 	m.current = initial.ID
-	m.started = true
+	m.started++
 	m.startSubMachineIfNeeded(initial)
 	ctx := &Context{Machine: m, To: initial.ID, Data: map[string]any{}}
 	m.runActions(initial.OnEnter, ctx)
@@ -100,7 +100,7 @@ func (m *Machine) ID() string { return m.id }
 func (m *Machine) Send(e Event) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.started {
+	if m.current == "" {
 		return ErrNotStarted
 	}
 	cur := m.states[m.current]
@@ -133,6 +133,9 @@ func (m *Machine) Send(e Event) error {
 	}
 	m.runActions(cur.OnExit, ctx)
 	m.runActions(t.Actions, ctx)
+	if cur.SubMachine != nil {
+		cur.SubMachine.reset()
+	}
 	next := m.states[t.To]
 	m.current = t.To
 	m.startSubMachineIfNeeded(next)
@@ -183,6 +186,25 @@ func (m *Machine) History() *History {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.history
+}
+
+// Activations returns how many times this machine has been started.
+// For sub-machines this equals the number of times the parent entered the composite state.
+func (m *Machine) Activations() int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.started
+}
+
+// reset clears started and current, recursively resetting any nested sub-machines.
+// Called when the parent machine exits a composite state.
+func (m *Machine) reset() {
+	m.current = ""
+	for _, s := range m.states {
+		if s.SubMachine != nil {
+			s.SubMachine.reset()
+		}
+	}
 }
 
 // States returns a snapshot of all registered states.

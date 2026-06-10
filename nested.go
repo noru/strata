@@ -19,7 +19,7 @@ func (m *Machine) SendToSub(e Event) error {
 	if sub == nil {
 		return ErrStateNotFound
 	}
-	if !sub.started {
+	if sub.current == "" {
 		if err := sub.Start(); err != nil {
 			return err
 		}
@@ -35,7 +35,7 @@ func (m *Machine) SendToSub(e Event) error {
 
 // startSubMachineIfNeeded auto-starts a sub-machine when entering its parent state.
 func (m *Machine) startSubMachineIfNeeded(state *State) {
-	if state.SubMachine != nil && !state.SubMachine.started {
+	if state.SubMachine != nil && state.SubMachine.current == "" {
 		_ = state.SubMachine.Start()
 	}
 }
