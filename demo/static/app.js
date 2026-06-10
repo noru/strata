@@ -1,0 +1,102 @@
+// Core app: machine selection, state panel, event buttons, history, toast.
+// applyMermaid lives here because it coordinates state, editor, and topology panels.
+
+let _toastTimer;
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function currentMachine() {
+  return document.getElementById('machineSelect').value;
+}
+
+async function loadMachine() {
+  const id = currentMachine();
+  clearTopologyResults();
+  await refreshState(id);
+  await loadDiagram(id);
+}
+
+async function refreshState(id) {
+  const data = await API.machines();
+  const m = data[id];
+  if (!m) return;
+  document.getElementById('currentState').textContent = m.current;
+  document.getElementById('doneLabel').style.display = m.done ? 'block' : 'none';
+  const subEl = document.getElementById('subState');
+  if (m.subCurrent) {
+    subEl.style.display = 'block';
+    document.getElementById('subStateName').textContent = m.subCurrent;
+  } else {
+    subEl.style.display = 'none';
+  }
+  renderButtons(m.events || []);
+  await refreshHistory(id);
+}
+
+async function refreshHistory(id) {
+  const entries = await API.history(id);
+  const el = document.getElementById('history');
+  if (!entries || !entries.length) {
+    el.innerHTML = '<em style="color:#94a3b8">No transitions yet</em>';
+    return;
+  }
+  el.innerHTML = [...entries].reverse().map(e =>
+    `<div>${e.From} &rarr; <strong>${e.To}</strong> <span style="color:#64748b">[${e.Event}]</span></div>`
+  ).join('');
+}
+
+function renderButtons(events) {
+  document.getElementById('eventButtons').innerHTML = (events || []).map(ev =>
+    `<button onclick="sendEvent('${ev}')">${ev}</button>`
+  ).join('');
+}
+
+async function sendEvent(event) {
+  const id = currentMachine();
+  const data = await API.send(id, event);
+  if (data.error) showToast('Invalid event "' + event + '": ' + data.error);
+  await refreshState(id);
+}
+
+async function resetMachine() {
+  const id = currentMachine();
+  await API.reset(id);
+  clearTopologyResults();
+  await refreshState(id);
+  await loadDiagram(id);
+}
+
+async function applyMermaid() {
+  const id = currentMachine();
+  const mermaidText = document.getElementById('mermaidEditor').value;
+  const statusEl = document.getElementById('importStatus');
+  statusEl.textContent = 'Applying...';
+  statusEl.style.color = '#64748b';
+  try {
+    const data = await API.import(id, mermaidText);
+    if (data.error) {
+      showToast('Import failed: ' + data.error);
+      statusEl.textContent = '';
+      return;
+    }
+    statusEl.textContent = 'Applied!';
+    statusEl.style.color = '#16a34a';
+    setTimeout(() => { statusEl.textContent = ''; }, 2000);
+    clearTopologyResults();
+    await refreshState(id);
+    await loadDiagram(id);
+  } catch(e) {
+    showToast('Import error: ' + e.message);
+    statusEl.textContent = '';
+  }
+}
+
+// Bootstrap
+mermaid.initialize({ startOnLoad: false, theme: 'default' });
+loadMachine();

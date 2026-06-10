@@ -1,0 +1,14 @@
+// API layer — all fetch calls in one place.
+const API = {
+  machines:  ()             => fetch('/api/machines').then(r => r.json()),
+  send:      (id, event)    => fetch('/api/send?machine=' + id + '&event=' + encodeURIComponent(event)).then(r => r.json()),
+  reset:     (id)           => fetch('/api/reset?machine=' + id).then(r => r.json()),
+  history:   (id)           => fetch('/api/history?machine=' + id).then(r => r.json()),
+  mermaid:   (id)           => fetch('/api/mermaid?machine=' + id).then(r => r.text()),
+  topology:  (id)           => fetch('/api/topology?machine=' + id).then(r => r.json()),
+  import: (id, mermaidText) => fetch('/api/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, mermaid: mermaidText }),
+  }).then(r => r.json()),
+};

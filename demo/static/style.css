@@ -1,0 +1,60 @@
+body { font-family: sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; background: #f9fafb; }
+h1 { color: #1e293b; }
+.row { display: flex; gap: 1.5rem; margin-bottom: 1.5rem; }
+.panel { flex: 1; border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; }
+
+button { margin: 0.25rem; padding: 0.4rem 0.9rem; cursor: pointer; border: 1px solid #94a3b8; border-radius: 6px; background: #f1f5f9; font-size: 0.9rem; }
+button:hover { background: #e2e8f0; }
+select { padding: 0.3rem 0.6rem; border-radius: 6px; border: 1px solid #94a3b8; font-size: 0.95rem; }
+
+.btn-reset   { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
+.btn-reset:hover   { background: #fee2e2; }
+.btn-apply   { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; font-weight: 500; }
+.btn-apply:hover   { background: #dbeafe; }
+.btn-analyze { background: #f0fdf4; border-color: #86efac; color: #16a34a; font-weight: 500; }
+.btn-analyze:hover { background: #dcfce7; }
+
+.current { font-size: 1.6rem; font-weight: bold; color: #2563eb; margin: 0.5rem 0; }
+.done { color: #16a34a; font-weight: bold; display: none; }
+
+#history { height: 160px; overflow-y: auto; font-size: 0.82rem; font-family: monospace; background: #f8fafc; padding: 0.5rem; border-radius: 6px; border: 1px solid #e2e8f0; }
+
+#toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #dc2626; color: white; padding: 0.5rem 1.2rem; border-radius: 8px; font-size: 0.9rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 100; }
+#toast.show { opacity: 1; }
+
+/* ── Mermaid editor panel ──────────────────────────────────────────────── */
+.editor-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; }
+.editor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+.editor-header h3 { margin: 0; }
+.editor-header-right { display: flex; align-items: center; gap: 0.75rem; }
+#importStatus { font-size: 0.85rem; color: #16a34a; }
+.editor-split { display: flex; gap: 1.5rem; }
+.editor-col { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.preview-col { flex: 1; min-width: 0; overflow: auto; }
+#mermaidEditor {
+  width: 100%; height: 230px;
+  font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+  font-size: 0.82rem; line-height: 1.55;
+  border: 1px solid #e2e8f0; border-radius: 6px;
+  padding: 0.6rem 0.75rem; resize: vertical; box-sizing: border-box;
+  color: #1e293b; background: #f8fafc; tab-size: 4;
+}
+#mermaidEditor:focus { outline: none; border-color: #93c5fd; background: white; }
+.editor-hint { font-size: 0.78rem; color: #94a3b8; }
+.preview-label { font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.4rem; }
+#diagram { min-height: 100px; }
+
+/* ── Topology panel ───────────────────────────────────────────────────── */
+.topology-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; margin-top: 1.5rem; }
+.topology-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
+.topology-header h3 { margin: 0; }
+#topologyResults { margin-top: 0.75rem; font-size: 0.88rem; line-height: 1.55; }
+.topo-summary { display: inline-block; font-weight: 600; font-size: 0.82rem; padding: 0.2rem 0.65rem; border-radius: 5px; margin-bottom: 0.6rem; }
+.topo-ok-bg   { background: #f0fdf4; color: #16a34a; }
+.topo-warn-bg { background: #fffbeb; color: #b45309; }
+.topo-row { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.18rem 0; }
+.topo-icon-ok   { color: #16a34a; font-weight: 700; min-width: 1rem; }
+.topo-icon-warn { color: #d97706; font-weight: 700; min-width: 1rem; }
+.topo-icon-skip { color: #cbd5e1; font-weight: 700; min-width: 1rem; }
+.topo-label { color: #374151; }
+.topo-detail { display: block; font-family: 'Menlo','Monaco',monospace; font-size: 0.79rem; color: #64748b; margin-top: 0.1rem; white-space: pre-wrap; word-break: break-all; }
