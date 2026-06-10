@@ -50,6 +50,23 @@
     .editor-hint { font-size: 0.78rem; color: #94a3b8; }
     .preview-label { font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.4rem; }
     #diagram { min-height: 100px; }
+
+    /* Topology panel */
+    .topology-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; margin-top: 1.5rem; }
+    .topology-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
+    .topology-header h3 { margin: 0; }
+    .btn-analyze { background: #f0fdf4; border-color: #86efac; color: #16a34a; font-weight: 500; }
+    .btn-analyze:hover { background: #dcfce7; }
+    #topologyResults { margin-top: 0.75rem; font-size: 0.88rem; line-height: 1.55; }
+    .topo-summary { display: inline-block; font-weight: 600; font-size: 0.82rem; padding: 0.2rem 0.65rem; border-radius: 5px; margin-bottom: 0.6rem; }
+    .topo-ok-bg  { background: #f0fdf4; color: #16a34a; }
+    .topo-warn-bg { background: #fffbeb; color: #b45309; }
+    .topo-row { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.18rem 0; }
+    .topo-icon-ok   { color: #16a34a; font-weight: 700; min-width: 1rem; }
+    .topo-icon-warn { color: #d97706; font-weight: 700; min-width: 1rem; }
+    .topo-icon-skip { color: #cbd5e1; font-weight: 700; min-width: 1rem; }
+    .topo-label { color: #374151; }
+    .topo-detail { display: block; font-family: 'Menlo','Monaco',monospace; font-size: 0.79rem; color: #64748b; margin-top: 0.1rem; white-space: pre-wrap; word-break: break-all; }
   </style>
 </head>
 <body>
@@ -59,6 +76,7 @@
     <select id="machineSelect" onchange="loadMachine()">
       <option value="traffic">Traffic Light</option>
       <option value="order">Order Process (Nested)</option>
+      <option value="workflow">Bug Tracker (Topology Demo)</option>
     </select>
   </div>
   <div class="row">
@@ -98,12 +116,20 @@
       </div>
     </div>
   </div>
+  <div class="topology-panel">
+    <div class="topology-header">
+      <h3>Topology Analysis</h3>
+      <button class="btn-analyze" onclick="analyzeTopology()">Analyze</button>
+    </div>
+    <div id="topologyResults"></div>
+  </div>
 
   <script>
     mermaid.initialize({ startOnLoad: false, theme: 'default' });
 
     async function loadMachine() {
       const id = document.getElementById('machineSelect').value;
+      document.getElementById('topologyResults').innerHTML = '';
       await refreshState(id);
       await renderDiagram(id);
     }
@@ -230,12 +256,95 @@
         statusEl.textContent = 'Applied!';
         statusEl.style.color = '#16a34a';
         setTimeout(() => { statusEl.textContent = ''; }, 2000);
+        document.getElementById('topologyResults').innerHTML = '';
         await refreshState(id);
         await renderDiagram(id);
       } catch(e) {
         showToast('Import error: ' + e.message);
         statusEl.textContent = '';
       }
+    }
+
+    async function analyzeTopology() {
+      const id = document.getElementById('machineSelect').value;
+      const r = await (await fetch('/api/topology?machine=' + id)).json();
+      document.getElementById('topologyResults').innerHTML = renderTopologyReport(r);
+    }
+
+    function renderTopologyReport(r) {
+      function row(status, label, detail) {
+        // status: 'ok' | 'warn' | 'skip'
+        const icons = { ok: '✓', warn: '⚠', skip: '—' };
+        const cls   = { ok: 'topo-icon-ok', warn: 'topo-icon-warn', skip: 'topo-icon-skip' };
+        const detailHtml = detail
+          ? `<span class="topo-detail">${detail}</span>`
+          : '';
+        return `<div class="topo-row">
+          <span class="${cls[status]}">${icons[status]}</span>
+          <div class="topo-label">${label}${detailHtml}</div>
+        </div>`;
+      }
+
+      const parts = [];
+
+      // Summary badge
+      const badge = r.Issues
+        ? `<div class="topo-summary topo-warn-bg">Issues found</div>`
+        : `<div class="topo-summary topo-ok-bg">No issues</div>`;
+      parts.push(badge);
+
+      // Cycles
+      if (!r.HasCycles) {
+        parts.push(row('ok', 'No cycles'));
+      } else {
+        const detail = (r.Cycles || [])
+          .map(c => [...c, c[0]].join(' → '))
+          .join('\n');
+        parts.push(row('warn', `${(r.Cycles||[]).length} cycle(s) detected`, detail));
+      }
+
+      // Topological order (levelled)
+      if (!r.HasCycles && r.TopologicalOrder && r.TopologicalOrder.length) {
+        const levelStr = r.TopologicalOrder
+          .map(level => level.length > 1 ? `[${level.join(', ')}]` : level[0])
+          .join(' → ');
+        parts.push(row('ok', 'Topological order (by level)', levelStr));
+      }
+
+      // Unreachable states
+      const unreachable = r.UnreachableStates || [];
+      parts.push(unreachable.length === 0
+        ? row('ok', 'All states reachable from initial')
+        : row('warn', `${unreachable.length} unreachable state(s)`, unreachable.join(', ')));
+
+      // Trap states
+      const traps = r.TrapStates || [];
+      parts.push(traps.length === 0
+        ? row('ok', 'No trap states')
+        : row('warn', `${traps.length} trap state(s) — non-final with no outgoing transitions`, traps.join(', ')));
+
+      // Shadow transitions
+      const shadows = r.ShadowTransitions || [];
+      if (shadows.length === 0) {
+        parts.push(row('ok', 'No shadow transitions'));
+      } else {
+        const detail = shadows.map(s =>
+          `${s.From} –[${s.Event}]→ ${s.Dead.To}  never fires  (${s.Active.To} matches first)`
+        ).join('\n');
+        parts.push(row('warn', `${shadows.length} shadow transition(s)`, detail));
+      }
+
+      // No-exit states
+      if (r.NoExitStates === null || r.NoExitStates === undefined) {
+        parts.push(row('skip', 'Dead-end check skipped — no final states defined'));
+      } else {
+        const noExit = r.NoExitStates;
+        parts.push(noExit.length === 0
+          ? row('ok', 'All reachable states can reach a final state')
+          : row('warn', `${noExit.length} dead-end state(s) — reachable but cannot reach any final state`, noExit.join(', ')));
+      }
+
+      return parts.join('');
     }
 
     loadMachine();

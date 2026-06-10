@@ -9,13 +9,15 @@ import (
 	fsm "github.com/dxiu/strata"
 	"github.com/dxiu/strata/demo/examples"
 	"github.com/dxiu/strata/dsl"
+	"github.com/dxiu/strata/topology"
 )
 
 var machines = map[string]*fsm.Machine{}
 
 var builders = map[string]func() *fsm.Machine{
-	"traffic": examples.BuildTrafficLight,
-	"order":   examples.BuildOrderFSM,
+	"traffic":  examples.BuildTrafficLight,
+	"order":    examples.BuildOrderFSM,
+	"workflow": examples.BuildBuggyTracker,
 }
 
 func main() {
@@ -29,6 +31,7 @@ func main() {
 	http.HandleFunc("/api/history", getHistory)
 	http.HandleFunc("/api/mermaid", getMermaid)
 	http.HandleFunc("/api/import", importMachine)
+	http.HandleFunc("/api/topology", getTopology)
 	http.Handle("/", http.FileServer(http.Dir("static")))
 
 	fmt.Println("Demo running at http://localhost:8080")
@@ -165,6 +168,21 @@ func importMachine(w http.ResponseWriter, r *http.Request) {
 	}
 	machines[body.ID] = m
 	writeJSON(w, map[string]any{"ok": true})
+}
+
+func getTopology(w http.ResponseWriter, r *http.Request) {
+	machineID := r.URL.Query().Get("machine")
+	m, ok := machines[machineID]
+	if !ok {
+		http.Error(w, "machine not found", http.StatusNotFound)
+		return
+	}
+	report := topology.Analyze(m)
+	type response struct {
+		*topology.Report
+		Issues bool `json:"Issues"`
+	}
+	writeJSON(w, response{Report: report, Issues: report.Issues()})
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
