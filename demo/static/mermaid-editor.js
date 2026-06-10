@@ -14,6 +14,29 @@ function schedulePreview() {
   }, 300);
 }
 
+function openDiagramModal() {
+  const src = document.getElementById('diagram').innerHTML;
+  if (!src) return;
+  const body = document.getElementById('diagramModalBody');
+  body.innerHTML = src;
+  const svgEl = body.querySelector('svg');
+  if (svgEl) {
+    svgEl.removeAttribute('width');
+    svgEl.removeAttribute('height');
+    svgEl.style.cssText = '';   // wipe mermaid's inline max-width
+    svgEl.style.width = '100%';
+    svgEl.style.height = 'auto';
+  }
+  document.getElementById('diagramModal').classList.remove('hidden');
+}
+
+function closeDiagramModal() {
+  document.getElementById('diagramModal').classList.add('hidden');
+  document.getElementById('diagramModalBody').innerHTML = '';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDiagramModal(); });
+
 async function renderPreviewFromCode(code) {
   const el = document.getElementById('diagram');
   el.innerHTML = '';

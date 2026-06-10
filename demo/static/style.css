@@ -41,8 +41,19 @@ select { padding: 0.3rem 0.6rem; border-radius: 6px; border: 1px solid #94a3b8; 
 }
 #mermaidEditor:focus { outline: none; border-color: #93c5fd; background: white; }
 .editor-hint { font-size: 0.78rem; color: #94a3b8; }
-.preview-label { font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.4rem; }
+.preview-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+.preview-label { font-size: 0.8rem; color: #94a3b8; }
+.preview-expand { padding: 0.2rem 0.35rem; margin: 0; border: 1px solid #e2e8f0; border-radius: 5px; background: #f8fafc; color: #94a3b8; cursor: pointer; line-height: 0; }
+.preview-expand:hover { background: #e2e8f0; color: #475569; border-color: #cbd5e1; }
 #diagram { min-height: 100px; }
+
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; display: flex; align-items: center; justify-content: center; }
+.modal-overlay.hidden { display: none; }
+.modal-content { background: white; border-radius: 12px; padding: 2.5rem 2rem 1.5rem; width: 88vw; max-height: 90vh; overflow: auto; position: relative; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+.modal-close { position: absolute; top: 0.6rem; right: 0.8rem; background: none; border: none; font-size: 1rem; color: #94a3b8; cursor: pointer; padding: 0.2rem 0.4rem; border-radius: 4px; }
+.modal-close:hover { background: #f1f5f9; color: #374151; }
+#diagramModalBody { width: 100%; }
+#diagramModalBody svg { width: 100%; height: auto; display: block; }
 
 /* ── Topology panel ───────────────────────────────────────────────────── */
 .topology-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; margin-top: 1.5rem; }

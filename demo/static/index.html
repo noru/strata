@@ -55,7 +55,14 @@
         <div class="editor-hint">Edit and click Apply to rebuild the FSM from Mermaid text.</div>
       </div>
       <div class="preview-col">
-        <div class="preview-label">Live Preview</div>
+        <div class="preview-header">
+          <div class="preview-label">Live Preview</div>
+          <button class="preview-expand" id="expandBtn" onclick="openDiagramModal()" title="Fullscreen">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M1 5V1h4M8 1h4v4M12 8v4H8M5 12H1V8"/>
+            </svg>
+          </button>
+        </div>
         <div id="diagram"></div>
       </div>
     </div>
@@ -67,6 +74,13 @@
       <button class="btn-analyze" onclick="analyzeTopology()">Analyze</button>
     </div>
     <div id="topologyResults"></div>
+  </div>
+
+  <div id="diagramModal" class="modal-overlay hidden" onclick="closeDiagramModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="closeDiagramModal()">&#10005;</button>
+      <div id="diagramModalBody"></div>
+    </div>
   </div>
 
   <script src="api.js"></script>
