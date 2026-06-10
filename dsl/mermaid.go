@@ -27,10 +27,15 @@ func ToMermaid(m *fsm.Machine) string {
 	return sb.String()
 }
 
-// FromMermaid parses a Mermaid stateDiagram-v2 string into a Machine.
-// Only topology is recovered; runtime actions/guards are not serialized.
+// FromMermaid parses a Mermaid stateDiagram-v2 string into a Machine with ID "imported".
 func FromMermaid(input string) (*fsm.Machine, error) {
-	b := fsm.NewBuilder("imported")
+	return FromMermaidAs(input, "imported")
+}
+
+// FromMermaidAs parses a Mermaid stateDiagram-v2 string into a Machine with the given ID.
+// Only topology is recovered; runtime actions/guards are not serialized.
+func FromMermaidAs(input, id string) (*fsm.Machine, error) {
+	b := fsm.NewBuilder(id)
 	stateSet := map[string]struct{}{}
 	initialState := ""
 	finalStates := map[string]struct{}{}
@@ -73,15 +78,15 @@ func FromMermaid(input string) (*fsm.Machine, error) {
 		return nil, err
 	}
 
-	for id := range stateSet {
+	for sid := range stateSet {
 		var opts []fsm.StateOption
-		if id == initialState {
+		if sid == initialState {
 			opts = append(opts, fsm.AsInitial())
 		}
-		if _, ok := finalStates[id]; ok {
+		if _, ok := finalStates[sid]; ok {
 			opts = append(opts, fsm.AsFinal())
 		}
-		b.State(id, opts...)
+		b.State(sid, opts...)
 	}
 	for _, e := range edges {
 		b.Transition(e.from, e.to, e.event)

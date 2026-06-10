@@ -28,6 +28,7 @@ func main() {
 	http.HandleFunc("/api/reset", resetMachine)
 	http.HandleFunc("/api/history", getHistory)
 	http.HandleFunc("/api/mermaid", getMermaid)
+	http.HandleFunc("/api/import", importMachine)
 	http.Handle("/", http.FileServer(http.Dir("static")))
 
 	fmt.Println("Demo running at http://localhost:8080")
@@ -36,14 +37,40 @@ func main() {
 
 func listMachines(w http.ResponseWriter, r *http.Request) {
 	type stateInfo struct {
-		ID         string `json:"id"`
-		Current    string `json:"current"`
-		Done       bool   `json:"done"`
-		SubCurrent string `json:"subCurrent,omitempty"`
+		ID         string   `json:"id"`
+		Current    string   `json:"current"`
+		Done       bool     `json:"done"`
+		SubCurrent string   `json:"subCurrent,omitempty"`
+		Events     []string `json:"events"`
 	}
 	result := map[string]stateInfo{}
 	for id, m := range machines {
-		info := stateInfo{ID: id, Current: m.Current(), Done: m.IsFinished()}
+		current := m.Current()
+		eventSet := map[string]struct{}{}
+		var events []string
+		for _, t := range m.Transitions() {
+			if t.From == current {
+				if _, seen := eventSet[t.Event]; !seen {
+					eventSet[t.Event] = struct{}{}
+					events = append(events, t.Event)
+				}
+			}
+		}
+		if sub := m.SubMachine(); sub != nil {
+			subCurrent := sub.Current()
+			for _, t := range sub.Transitions() {
+				if t.From == subCurrent {
+					if _, seen := eventSet[t.Event]; !seen {
+						eventSet[t.Event] = struct{}{}
+						events = append(events, t.Event)
+					}
+				}
+			}
+		}
+		if events == nil {
+			events = []string{}
+		}
+		info := stateInfo{ID: id, Current: current, Done: m.IsFinished(), Events: events}
 		if sub := m.SubMachine(); sub != nil {
 			info.SubCurrent = sub.Current()
 		}
@@ -109,6 +136,35 @@ func getMermaid(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain")
 	fmt.Fprint(w, dsl.ToMermaid(m))
+}
+
+func importMachine(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		ID      string `json:"id"`
+		Mermaid string `json:"mermaid"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, map[string]any{"error": "invalid JSON: " + err.Error()})
+		return
+	}
+	if body.ID == "" {
+		body.ID = "custom"
+	}
+	m, err := dsl.FromMermaidAs(body.Mermaid, body.ID)
+	if err != nil {
+		writeJSON(w, map[string]any{"error": err.Error()})
+		return
+	}
+	if err := m.Start(); err != nil {
+		writeJSON(w, map[string]any{"error": err.Error()})
+		return
+	}
+	machines[body.ID] = m
+	writeJSON(w, map[string]any{"ok": true})
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <title>Strata FSM Demo</title>
-  <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.0/dist/mermaid.min.js"></script>
   <style>
-    body { font-family: sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; background: #f9fafb; }
+    body { font-family: sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; background: #f9fafb; }
     h1 { color: #1e293b; }
     .row { display: flex; gap: 1.5rem; margin-bottom: 1.5rem; }
     .panel { flex: 1; border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; }
@@ -14,12 +14,42 @@
     .current { font-size: 1.6rem; font-weight: bold; color: #2563eb; margin: 0.5rem 0; }
     .done { color: #16a34a; font-weight: bold; display: none; }
     #history { height: 160px; overflow-y: auto; font-size: 0.82rem; font-family: monospace; background: #f8fafc; padding: 0.5rem; border-radius: 6px; border: 1px solid #e2e8f0; }
-    .diagram-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; }
     select { padding: 0.3rem 0.6rem; border-radius: 6px; border: 1px solid #94a3b8; font-size: 0.95rem; }
     .btn-reset { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
     .btn-reset:hover { background: #fee2e2; }
-    #toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #dc2626; color: white; padding: 0.5rem 1.2rem; border-radius: 8px; font-size: 0.9rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+    .btn-apply { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; font-weight: 500; }
+    .btn-apply:hover { background: #dbeafe; }
+    #toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #dc2626; color: white; padding: 0.5rem 1.2rem; border-radius: 8px; font-size: 0.9rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 100; }
     #toast.show { opacity: 1; }
+
+    /* Mermaid editor panel */
+    .editor-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; }
+    .editor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+    .editor-header h3 { margin: 0; }
+    .editor-header-right { display: flex; align-items: center; gap: 0.75rem; }
+    #importStatus { font-size: 0.85rem; color: #16a34a; }
+    .editor-split { display: flex; gap: 1.5rem; }
+    .editor-col { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+    .preview-col { flex: 1; min-width: 0; overflow: auto; }
+    #mermaidEditor {
+      width: 100%;
+      height: 230px;
+      font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 0.6rem 0.75rem;
+      resize: vertical;
+      box-sizing: border-box;
+      color: #1e293b;
+      background: #f8fafc;
+      tab-size: 4;
+    }
+    #mermaidEditor:focus { outline: none; border-color: #93c5fd; background: white; }
+    .editor-hint { font-size: 0.78rem; color: #94a3b8; }
+    .preview-label { font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.4rem; }
+    #diagram { min-height: 100px; }
   </style>
 </head>
 <body>
@@ -39,7 +69,7 @@
       <div class="done" id="doneLabel">&#10003; Final State Reached</div>
       <h3>Send Event</h3>
       <div id="eventButtons"></div>
-      <button class="btn-reset" style="margin-top:0.75rem" onclick="resetMachine()">↺ Reset</button>
+      <button class="btn-reset" style="margin-top:0.75rem" onclick="resetMachine()">&#8634; Reset</button>
     </div>
     <div class="panel">
       <h3 style="margin-top:0">Transition History</h3>
@@ -47,21 +77,33 @@
     </div>
   </div>
   <div id="toast"></div>
-  <div class="diagram-panel">
-    <h3 style="margin-top:0">State Diagram</h3>
-    <div id="diagram"></div>
+  <div class="editor-panel">
+    <div class="editor-header">
+      <h3>Mermaid Editor</h3>
+      <div class="editor-header-right">
+        <span id="importStatus"></span>
+        <button class="btn-apply" onclick="applyMermaid()">&#9654; Apply</button>
+      </div>
+    </div>
+    <div class="editor-split">
+      <div class="editor-col">
+        <textarea id="mermaidEditor" oninput="schedulePreview()"
+                  spellcheck="false" autocorrect="off" autocapitalize="off"
+                  placeholder="stateDiagram-v2&#10;    [*] --> idle&#10;    idle --> running : start&#10;    running --> [*]"></textarea>
+        <div class="editor-hint">Edit and click Apply to rebuild the FSM from Mermaid text.</div>
+      </div>
+      <div class="preview-col">
+        <div class="preview-label">Live Preview</div>
+        <div id="diagram"></div>
+      </div>
+    </div>
   </div>
 
   <script>
     mermaid.initialize({ startOnLoad: false, theme: 'default' });
-    const EVENTS = {
-      traffic: ['go', 'slow', 'stop'],
-      order: ['checkout', 'verify', 'reject', 'timeout', 'deliver'],
-    };
 
     async function loadMachine() {
       const id = document.getElementById('machineSelect').value;
-      renderButtons(id);
       await refreshState(id);
       await renderDiagram(id);
     }
@@ -80,6 +122,7 @@
       } else {
         subEl.style.display = 'none';
       }
+      renderButtons(m.events || []);
       await refreshHistory(id);
     }
 
@@ -87,15 +130,18 @@
       const r = await fetch('/api/history?machine=' + id);
       const entries = await r.json();
       const el = document.getElementById('history');
-      if (!entries || !entries.length) { el.innerHTML = '<em style="color:#94a3b8">No transitions yet</em>'; return; }
+      if (!entries || !entries.length) {
+        el.innerHTML = '<em style="color:#94a3b8">No transitions yet</em>';
+        return;
+      }
       el.innerHTML = [...entries].reverse().map(e =>
         `<div>${e.From} &rarr; <strong>${e.To}</strong> <span style="color:#64748b">[${e.Event}]</span></div>`
       ).join('');
     }
 
-    function renderButtons(id) {
+    function renderButtons(events) {
       const el = document.getElementById('eventButtons');
-      el.innerHTML = (EVENTS[id] || []).map(ev =>
+      el.innerHTML = (events || []).map(ev =>
         `<button onclick="sendEvent('${ev}')">${ev}</button>`
       ).join('');
     }
@@ -123,19 +169,72 @@
       const id = document.getElementById('machineSelect').value;
       await fetch('/api/reset?machine=' + id);
       await refreshState(id);
+      await renderDiagram(id);
     }
 
     async function renderDiagram(id) {
       const r = await fetch('/api/mermaid?machine=' + id);
       const code = await r.text();
+      document.getElementById('mermaidEditor').value = code;
+      await renderPreviewFromCode(code);
+    }
+
+    let previewTimer;
+    function schedulePreview() {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(renderPreview, 300);
+    }
+
+    async function renderPreview() {
+      const code = document.getElementById('mermaidEditor').value;
+      await renderPreviewFromCode(code);
+    }
+
+    async function renderPreviewFromCode(code) {
       const el = document.getElementById('diagram');
       el.innerHTML = '';
+      if (!code.trim()) return;
+      const uid = 'fsm' + Date.now();
       try {
-        const uid = 'fsm' + id + Math.floor(Math.random() * 1e6);
         const { svg } = await mermaid.render(uid, code);
+        // Remove any element mermaid injected outside our container
+        document.getElementById(uid)?.remove();
         el.innerHTML = svg;
       } catch(e) {
-        el.textContent = code;
+        // Clean up the element mermaid may have injected before throwing
+        document.getElementById(uid)?.remove();
+        // Re-initialize so the next render starts from a clean state
+        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+        el.innerHTML = '<em style="color:#94a3b8;font-size:0.85rem">Invalid Mermaid syntax</em>';
+      }
+    }
+
+    async function applyMermaid() {
+      const id = document.getElementById('machineSelect').value;
+      const mermaidText = document.getElementById('mermaidEditor').value;
+      const statusEl = document.getElementById('importStatus');
+      statusEl.textContent = 'Applying...';
+      statusEl.style.color = '#64748b';
+      try {
+        const r = await fetch('/api/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, mermaid: mermaidText })
+        });
+        const data = await r.json();
+        if (data.error) {
+          showToast('Import failed: ' + data.error);
+          statusEl.textContent = '';
+          return;
+        }
+        statusEl.textContent = 'Applied!';
+        statusEl.style.color = '#16a34a';
+        setTimeout(() => { statusEl.textContent = ''; }, 2000);
+        await refreshState(id);
+        await renderDiagram(id);
+      } catch(e) {
+        showToast('Import error: ' + e.message);
+        statusEl.textContent = '';
       }
     }
 
