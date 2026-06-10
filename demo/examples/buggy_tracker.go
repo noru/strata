@@ -1,7 +1,7 @@
 package examples
 
 import (
-	fsm "github.com/dxiu/strata"
+	fsm "github.com/noru/strata"
 )
 
 // BuildBuggyTracker returns an intentionally flawed FSM that exercises every

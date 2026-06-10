@@ -2,9 +2,9 @@ package fsm_test
 
 import (
 	"testing"
-	fsm "github.com/dxiu/strata"
-	"github.com/dxiu/strata/dsl"
-	"github.com/dxiu/strata/serial"
+	fsm "github.com/noru/strata"
+	"github.com/noru/strata/dsl"
+	"github.com/noru/strata/serial"
 )
 
 func TestTrafficLightCycle(t *testing.T) {

@@ -3,7 +3,7 @@ package examples
 import (
 	"log"
 
-	fsm "github.com/dxiu/strata"
+	fsm "github.com/noru/strata"
 )
 
 func BuildTrafficLight() *fsm.Machine {

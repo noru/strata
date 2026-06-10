@@ -6,7 +6,7 @@ package topology
 import (
 	"sort"
 
-	fsm "github.com/dxiu/strata"
+	fsm "github.com/noru/strata"
 )
 
 // Report holds the results of a full topology analysis.

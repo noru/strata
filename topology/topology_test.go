@@ -3,8 +3,8 @@ package topology_test
 import (
 	"testing"
 
-	fsm "github.com/dxiu/strata"
-	"github.com/dxiu/strata/topology"
+	fsm "github.com/noru/strata"
+	"github.com/noru/strata/topology"
 )
 
 // ── helpers ───────────────────────────────────────────────────────────────────

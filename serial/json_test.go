@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	fsm "github.com/dxiu/strata"
-	"github.com/dxiu/strata/serial"
+	fsm "github.com/noru/strata"
+	"github.com/noru/strata/serial"
 )
 
 func TestMarshalUnmarshal(t *testing.T) {

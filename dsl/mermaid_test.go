@@ -3,8 +3,8 @@ package dsl_test
 import (
 	"strings"
 	"testing"
-	fsm "github.com/dxiu/strata"
-	"github.com/dxiu/strata/dsl"
+	fsm "github.com/noru/strata"
+	"github.com/noru/strata/dsl"
 )
 
 func buildTrafficLight() *fsm.Machine {

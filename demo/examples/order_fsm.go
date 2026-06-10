@@ -1,7 +1,7 @@
 package examples
 
 import (
-	fsm "github.com/dxiu/strata"
+	fsm "github.com/noru/strata"
 )
 
 func BuildOrderFSM() *fsm.Machine {

@@ -6,10 +6,10 @@ import (
 	"log"
 	"net/http"
 
-	fsm "github.com/dxiu/strata"
-	"github.com/dxiu/strata/demo/examples"
-	"github.com/dxiu/strata/dsl"
-	"github.com/dxiu/strata/topology"
+	fsm "github.com/noru/strata"
+	"github.com/noru/strata/demo/examples"
+	"github.com/noru/strata/dsl"
+	"github.com/noru/strata/topology"
 )
 
 var machines = map[string]*fsm.Machine{}

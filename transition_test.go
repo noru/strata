@@ -2,7 +2,7 @@ package fsm_test
 
 import (
 	"testing"
-	fsm "github.com/dxiu/strata"
+	fsm "github.com/noru/strata"
 )
 
 func TestGuardBlocksTransition(t *testing.T) {

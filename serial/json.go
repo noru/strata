@@ -3,7 +3,7 @@ package serial
 import (
 	"encoding/json"
 
-	fsm "github.com/dxiu/strata"
+	fsm "github.com/noru/strata"
 )
 
 // Marshal serializes a Machine definition to JSON.

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	fsm "github.com/dxiu/strata"
+	fsm "github.com/noru/strata"
 )
 
 // ToMermaid converts a Machine to a Mermaid stateDiagram-v2 string.
