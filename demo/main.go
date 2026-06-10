@@ -14,6 +14,10 @@ import (
 
 var machines = map[string]*fsm.Machine{}
 
+// mermaidSources preserves the original Mermaid text for imported machines so
+// the editor shows the user's diagram unchanged after Apply.
+var mermaidSources = map[string]string{}
+
 var builders = map[string]func() *fsm.Machine{
 	"traffic":  examples.BuildTrafficLight,
 	"order":    examples.BuildOrderFSM,
@@ -112,6 +116,7 @@ func resetMachine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	machines[machineID] = build()
+	delete(mermaidSources, machineID)
 	writeJSON(w, map[string]any{"ok": true})
 }
 
@@ -138,6 +143,10 @@ func getMermaid(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain")
+	if src, ok := mermaidSources[machineID]; ok {
+		fmt.Fprint(w, src)
+		return
+	}
 	fmt.Fprint(w, dsl.ToMermaid(m))
 }
 
@@ -157,7 +166,7 @@ func importMachine(w http.ResponseWriter, r *http.Request) {
 	if body.ID == "" {
 		body.ID = "custom"
 	}
-	m, err := dsl.FromMermaidAs(body.Mermaid, body.ID)
+	m, err := dsl.FromMermaidAs(body.Mermaid, body.ID, fsm.WithHistorySize(50))
 	if err != nil {
 		writeJSON(w, map[string]any{"error": err.Error()})
 		return
@@ -167,6 +176,7 @@ func importMachine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	machines[body.ID] = m
+	mermaidSources[body.ID] = body.Mermaid
 	writeJSON(w, map[string]any{"ok": true})
 }
 
