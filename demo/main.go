@@ -22,6 +22,7 @@ var builders = map[string]func() *fsm.Machine{
 	"traffic":  examples.BuildTrafficLight,
 	"order":    examples.BuildOrderFSM,
 	"workflow": examples.BuildBuggyTracker,
+	"onramp":   examples.BuildOnRamp,
 }
 
 func main() {
