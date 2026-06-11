@@ -45,20 +45,44 @@ func toSchema(m *fsm.Machine) MachineSchema {
 			Event: t.Event,
 		})
 	}
+	if h := m.History(); h != nil {
+		entries := h.Entries()
+		schema.HistoryMaxSize = h.MaxSize()
+		schema.History = make([]HistoryEntrySchema, len(entries))
+		for i, e := range entries {
+			errStr := ""
+			if e.Err != nil {
+				errStr = e.Err.Error()
+			}
+			schema.History[i] = HistoryEntrySchema{
+				Timestamp: e.Timestamp,
+				MachineID: e.MachineID,
+				From:      e.From,
+				To:        e.To,
+				Event:     e.Event,
+				Payload:   e.Payload,
+				Err:       errStr,
+			}
+		}
+	}
 	return schema
 }
 
 func fromSchema(schema MachineSchema) (*fsm.Machine, error) {
-	b := fsm.NewBuilder(schema.ID)
+	var opts []fsm.Option
+	if schema.HistoryMaxSize > 0 {
+		opts = append(opts, fsm.WithHistorySize(schema.HistoryMaxSize))
+	}
+	b := fsm.NewBuilder(schema.ID, opts...)
 	for _, s := range schema.States {
-		var opts []fsm.StateOption
+		var sopts []fsm.StateOption
 		if s.IsInitial {
-			opts = append(opts, fsm.AsInitial())
+			sopts = append(sopts, fsm.AsInitial())
 		}
 		if s.IsFinal {
-			opts = append(opts, fsm.AsFinal())
+			sopts = append(sopts, fsm.AsFinal())
 		}
-		b.State(s.ID, opts...)
+		b.State(s.ID, sopts...)
 	}
 	for _, t := range schema.Transitions {
 		b.Transition(t.From, t.To, t.Event)
@@ -71,6 +95,20 @@ func fromSchema(schema MachineSchema) (*fsm.Machine, error) {
 		if err := m.StartAt(schema.CurrentState, schema.PrevState); err != nil {
 			return nil, err
 		}
+	}
+	if h := m.History(); h != nil && len(schema.History) > 0 {
+		entries := make([]fsm.HistoryEntry, len(schema.History))
+		for i, e := range schema.History {
+			entries[i] = fsm.HistoryEntry{
+				Timestamp: e.Timestamp,
+				MachineID: e.MachineID,
+				From:      e.From,
+				To:        e.To,
+				Event:     e.Event,
+				Payload:   e.Payload,
+			}
+		}
+		h.Inject(entries)
 	}
 	return m, nil
 }
