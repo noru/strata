@@ -123,7 +123,7 @@ func (m *Machine) Send(e Event) error {
 		Machine: m,
 		From:    m.current,
 		To:      t.To,
-		Data:    map[string]any{},
+		Data:    payloadToData(e.Payload),
 	}
 	if m.hooks.BeforeTransition != nil {
 		if err := m.hooks.BeforeTransition(ctx); err != nil {
@@ -251,6 +251,20 @@ func (m *Machine) hasDirectTransition(from, to string) bool {
 		}
 	}
 	return false
+}
+
+// payloadToData returns a fresh map pre-populated from the event payload when it
+// is a map[string]any, so actions can use ctx.Data["key"] directly.
+// For other payload types the map is empty; the typed value is still on ctx.Event.Payload.
+func payloadToData(payload any) map[string]any {
+	if m, ok := payload.(map[string]any); ok {
+		out := make(map[string]any, len(m))
+		for k, v := range m {
+			out[k] = v
+		}
+		return out
+	}
+	return map[string]any{}
 }
 
 // reset clears started and current, recursively resetting any nested sub-machines.
