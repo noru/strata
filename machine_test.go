@@ -115,6 +115,72 @@ func TestSendBeforeStart(t *testing.T) {
 	}
 }
 
+func TestStartAt(t *testing.T) {
+	m := buildSimpleMachine()
+	if err := m.StartAt("running"); err != nil {
+		t.Fatalf("StartAt: %v", err)
+	}
+	if m.Current() != "running" {
+		t.Errorf("current = %q, want running", m.Current())
+	}
+	if m.Previous() != "" {
+		t.Errorf("previous = %q, want empty (no predecessor given)", m.Previous())
+	}
+}
+
+func TestStartAtWithPredecessor(t *testing.T) {
+	m := buildSimpleMachine()
+	if err := m.StartAt("running", "idle"); err != nil {
+		t.Fatalf("StartAt with predecessor: %v", err)
+	}
+	if m.Current() != "running" {
+		t.Errorf("current = %q, want running", m.Current())
+	}
+	if m.Previous() != "idle" {
+		t.Errorf("previous = %q, want idle", m.Previous())
+	}
+}
+
+func TestStartAtInvalidPredecessor(t *testing.T) {
+	m := buildSimpleMachine()
+	// idle -> done has no direct transition (must go idle -> running -> done)
+	err := m.StartAt("done", "idle")
+	if err != fsm.ErrInvalidPredecessor {
+		t.Errorf("expected ErrInvalidPredecessor, got %v", err)
+	}
+}
+
+func TestStartAtUnknownState(t *testing.T) {
+	m := buildSimpleMachine()
+	if err := m.StartAt("nonexistent"); err != fsm.ErrStateNotFound {
+		t.Errorf("expected ErrStateNotFound, got %v", err)
+	}
+}
+
+func TestStartAtUnknownPredecessor(t *testing.T) {
+	m := buildSimpleMachine()
+	if err := m.StartAt("running", "nonexistent"); err != fsm.ErrStateNotFound {
+		t.Errorf("expected ErrStateNotFound for unknown predecessor, got %v", err)
+	}
+}
+
+func TestStartAtAlreadyStarted(t *testing.T) {
+	m := buildSimpleMachine()
+	_ = m.Start()
+	if err := m.StartAt("running"); err != fsm.ErrAlreadyStarted {
+		t.Errorf("expected ErrAlreadyStarted, got %v", err)
+	}
+}
+
+func TestPreviousAfterTransition(t *testing.T) {
+	m := buildSimpleMachine()
+	_ = m.Start()
+	_ = m.Send(fsm.Event{Name: "start"})
+	if m.Previous() != "idle" {
+		t.Errorf("previous = %q, want idle", m.Previous())
+	}
+}
+
 func TestActionErrorTriggersOnError(t *testing.T) {
 	var caught error
 	m := fsm.New("action-err")

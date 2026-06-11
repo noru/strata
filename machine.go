@@ -9,6 +9,7 @@ type Machine struct {
 	transitions []*Transition
 	knownEvents map[string]bool
 	current     string
+	previous    string
 	started     int
 	hooks       *Hooks
 	history     *History
@@ -143,6 +144,7 @@ func (m *Machine) Send(e Event) error {
 		cur.SubMachine.reset()
 	}
 	next := m.states[t.To]
+	m.previous = m.current
 	m.current = t.To
 	m.startSubMachineIfNeeded(next)
 	m.runActions(next.OnEnter, ctx)
@@ -202,10 +204,60 @@ func (m *Machine) Activations() int {
 	return m.started
 }
 
+// Previous returns the state the machine was in before the last transition,
+// or an empty string if no transition has occurred yet.
+func (m *Machine) Previous() string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.previous
+}
+
+// StartAt initialises the machine at an arbitrary state without replaying transitions.
+// Useful for restoring persisted state or setting up tests at a specific point.
+//
+// An optional predecessor state may be provided: StartAt("C", "B") asserts that a
+// B→C transition exists and records B as the previous state. Returns
+// ErrInvalidPredecessor when no such transition is registered.
+func (m *Machine) StartAt(to string, predecessor ...string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.current != "" {
+		return ErrAlreadyStarted
+	}
+	toState, ok := m.states[to]
+	if !ok {
+		return ErrStateNotFound
+	}
+	if len(predecessor) > 0 && predecessor[0] != "" {
+		from := predecessor[0]
+		if _, ok := m.states[from]; !ok {
+			return ErrStateNotFound
+		}
+		if !m.hasDirectTransition(from, to) {
+			return ErrInvalidPredecessor
+		}
+		m.previous = from
+	}
+	m.started++
+	m.current = to
+	m.startSubMachineIfNeeded(toState)
+	return nil
+}
+
+func (m *Machine) hasDirectTransition(from, to string) bool {
+	for _, t := range m.transitions {
+		if t.From == from && t.To == to {
+			return true
+		}
+	}
+	return false
+}
+
 // reset clears started and current, recursively resetting any nested sub-machines.
 // Called when the parent machine exits a composite state.
 func (m *Machine) reset() {
 	m.current = ""
+	m.previous = ""
 	for _, s := range m.states {
 		if s.SubMachine != nil {
 			s.SubMachine.reset()

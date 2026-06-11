@@ -26,7 +26,11 @@ func Unmarshal(data []byte) (*fsm.Machine, error) {
 }
 
 func toSchema(m *fsm.Machine) MachineSchema {
-	schema := MachineSchema{ID: m.ID()}
+	schema := MachineSchema{
+		ID:           m.ID(),
+		CurrentState: m.Current(),
+		PrevState:    m.Previous(),
+	}
 	for _, s := range m.States() {
 		schema.States = append(schema.States, StateSchema{
 			ID:        s.ID,
@@ -59,5 +63,14 @@ func fromSchema(schema MachineSchema) (*fsm.Machine, error) {
 	for _, t := range schema.Transitions {
 		b.Transition(t.From, t.To, t.Event)
 	}
-	return b.Build()
+	m, err := b.Build()
+	if err != nil {
+		return nil, err
+	}
+	if schema.CurrentState != "" {
+		if err := m.StartAt(schema.CurrentState, schema.PrevState); err != nil {
+			return nil, err
+		}
+	}
+	return m, nil
 }
