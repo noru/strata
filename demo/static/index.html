@@ -28,9 +28,30 @@
         Sub-machine: <strong id="subStateName"></strong>
       </div>
       <div class="done" id="doneLabel">&#10003; Final State Reached</div>
+      <div id="prevState" style="font-size:0.85rem;color:#94a3b8;margin-bottom:0.25rem;display:none">
+        Previous: <span id="prevStateName"></span>
+      </div>
       <h3>Send Event</h3>
       <div id="eventButtons"></div>
       <button class="btn-reset" style="margin-top:0.75rem" onclick="resetMachine()">&#8634; Reset</button>
+
+      <details style="margin-top:1rem">
+        <summary class="startat-summary">Jump to State</summary>
+        <div class="startat-body">
+          <div class="startat-row">
+            <label>Target</label>
+            <select id="startAtTo"></select>
+          </div>
+          <div class="startat-row">
+            <label>Predecessor <span style="color:#94a3b8">(optional)</span></label>
+            <select id="startAtFrom">
+              <option value="">(none)</option>
+            </select>
+          </div>
+          <button class="btn-jump" onclick="jumpToState()">&#9654; Jump</button>
+          <div id="startAtError" class="startat-error"></div>
+        </div>
+      </details>
     </div>
     <div class="panel">
       <h3 style="margin-top:0">Transition History</h3>

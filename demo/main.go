@@ -33,6 +33,7 @@ func main() {
 	http.HandleFunc("/api/machines", listMachines)
 	http.HandleFunc("/api/send", sendEvent)
 	http.HandleFunc("/api/reset", resetMachine)
+	http.HandleFunc("/api/startat", startAtHandler)
 	http.HandleFunc("/api/history", getHistory)
 	http.HandleFunc("/api/mermaid", getMermaid)
 	http.HandleFunc("/api/import", importMachine)
@@ -43,13 +44,28 @@ func main() {
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }
 
+// rebuildMachine returns a fresh, unstarted machine for the given id.
+// It checks built-in builders first, then falls back to imported mermaid source.
+func rebuildMachine(id string) (*fsm.Machine, error) {
+	if build, ok := builders[id]; ok {
+		return build(), nil
+	}
+	src, ok := mermaidSources[id]
+	if !ok {
+		return nil, fmt.Errorf("machine %q not found", id)
+	}
+	return dsl.FromMermaidAs(src, id, fsm.WithHistorySize(50))
+}
+
 func listMachines(w http.ResponseWriter, r *http.Request) {
 	type stateInfo struct {
 		ID         string   `json:"id"`
 		Current    string   `json:"current"`
+		Previous   string   `json:"previous,omitempty"`
 		Done       bool     `json:"done"`
 		SubCurrent string   `json:"subCurrent,omitempty"`
 		Events     []string `json:"events"`
+		States     []string `json:"states"`
 	}
 	result := map[string]stateInfo{}
 	for id, m := range machines {
@@ -78,7 +94,18 @@ func listMachines(w http.ResponseWriter, r *http.Request) {
 		if events == nil {
 			events = []string{}
 		}
-		info := stateInfo{ID: id, Current: current, Done: m.IsFinished(), Events: events}
+		var stateIDs []string
+		for _, s := range m.States() {
+			stateIDs = append(stateIDs, s.ID)
+		}
+		info := stateInfo{
+			ID:       id,
+			Current:  current,
+			Previous: m.Previous(),
+			Done:     m.IsFinished(),
+			Events:   events,
+			States:   stateIDs,
+		}
 		if sub := m.SubMachine(); sub != nil {
 			info.SubCurrent = sub.Current()
 		}
@@ -111,14 +138,51 @@ func sendEvent(w http.ResponseWriter, r *http.Request) {
 
 func resetMachine(w http.ResponseWriter, r *http.Request) {
 	machineID := r.URL.Query().Get("machine")
-	build, ok := builders[machineID]
+	m, err := rebuildMachine(machineID)
+	if err != nil {
+		http.Error(w, "machine not found", http.StatusNotFound)
+		return
+	}
+	if _, isBuiltin := builders[machineID]; isBuiltin {
+		delete(mermaidSources, machineID)
+	}
+	machines[machineID] = m
+	writeJSON(w, map[string]any{"ok": true})
+}
+
+func startAtHandler(w http.ResponseWriter, r *http.Request) {
+	machineID := r.URL.Query().Get("machine")
+	to := r.URL.Query().Get("to")
+	from := r.URL.Query().Get("from")
+	if to == "" {
+		writeJSON(w, map[string]any{"error": "missing 'to' parameter"})
+		return
+	}
+	existing, ok := machines[machineID]
 	if !ok {
 		http.Error(w, "machine not found", http.StatusNotFound)
 		return
 	}
-	machines[machineID] = build()
-	delete(mermaidSources, machineID)
-	writeJSON(w, map[string]any{"ok": true})
+	// Re-parse the current machine's structure so we get an unstarted copy.
+	fresh, err := dsl.FromMermaidAs(dsl.ToMermaid(existing), machineID, fsm.WithHistorySize(50))
+	if err != nil {
+		writeJSON(w, map[string]any{"error": err.Error()})
+		return
+	}
+	if err := fresh.StartAt(to, from); err != nil {
+		writeJSON(w, map[string]any{"error": err.Error()})
+		return
+	}
+	machines[machineID] = fresh
+	resp := map[string]any{
+		"current":  fresh.Current(),
+		"previous": fresh.Previous(),
+		"done":     fresh.IsFinished(),
+	}
+	if sub := fresh.SubMachine(); sub != nil {
+		resp["subCurrent"] = sub.Current()
+	}
+	writeJSON(w, resp)
 }
 
 func getHistory(w http.ResponseWriter, r *http.Request) {

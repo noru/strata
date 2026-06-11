@@ -35,8 +35,46 @@ async function refreshState(id) {
   } else {
     subEl.style.display = 'none';
   }
+  const prevEl = document.getElementById('prevState');
+  if (m.previous) {
+    prevEl.style.display = 'block';
+    document.getElementById('prevStateName').textContent = m.previous;
+  } else {
+    prevEl.style.display = 'none';
+  }
   renderButtons(m.events || []);
+  populateStartAtSelects(m.states || []);
   await refreshHistory(id);
+}
+
+function populateStartAtSelects(states) {
+  const sorted = [...states].sort();
+  const toSel = document.getElementById('startAtTo');
+  const fromSel = document.getElementById('startAtFrom');
+  const prevTo = toSel.value;
+  const prevFrom = fromSel.value;
+  toSel.innerHTML = sorted.map(s => `<option value="${s}">${s}</option>`).join('');
+  fromSel.innerHTML = '<option value="">(none)</option>' +
+    sorted.map(s => `<option value="${s}">${s}</option>`).join('');
+  if (sorted.includes(prevTo)) toSel.value = prevTo;
+  if (prevFrom === '' || sorted.includes(prevFrom)) fromSel.value = prevFrom;
+  document.getElementById('startAtError').textContent = '';
+}
+
+async function jumpToState() {
+  const id = currentMachine();
+  const to = document.getElementById('startAtTo').value;
+  const from = document.getElementById('startAtFrom').value;
+  const errEl = document.getElementById('startAtError');
+  errEl.textContent = '';
+  const data = await API.startAt(id, to, from);
+  if (data.error) {
+    errEl.textContent = data.error;
+    return;
+  }
+  clearTopologyResults();
+  await refreshState(id);
+  await loadDiagram(id);
 }
 
 async function refreshHistory(id) {

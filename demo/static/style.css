@@ -22,6 +22,16 @@ select { padding: 0.3rem 0.6rem; border-radius: 6px; border: 1px solid #94a3b8; 
 #toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #dc2626; color: white; padding: 0.5rem 1.2rem; border-radius: 8px; font-size: 0.9rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 100; }
 #toast.show { opacity: 1; }
 
+/* ── Jump to State ─────────────────────────────────────────────────────── */
+.startat-summary { cursor: pointer; font-size: 0.88rem; color: #475569; font-weight: 500; user-select: none; }
+.startat-body { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.startat-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+.startat-row label { min-width: 6rem; color: #64748b; }
+.startat-row select { flex: 1; padding: 0.25rem 0.4rem; border-radius: 5px; border: 1px solid #cbd5e1; font-size: 0.85rem; }
+.btn-jump { margin-top: 0.25rem; background: #f0fdf4; border-color: #86efac; color: #16a34a; font-weight: 500; align-self: flex-start; }
+.btn-jump:hover { background: #dcfce7; }
+.startat-error { font-size: 0.8rem; color: #dc2626; min-height: 1rem; }
+
 /* ── Mermaid editor panel ──────────────────────────────────────────────── */
 .editor-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; }
 .editor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
