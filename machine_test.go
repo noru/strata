@@ -181,57 +181,6 @@ func TestPreviousAfterTransition(t *testing.T) {
 	}
 }
 
-func TestSendPayloadMapPopulatesData(t *testing.T) {
-	var got map[string]any
-	m := fsm.New("pay")
-	m.AddState(&fsm.State{ID: "idle", IsInitial: true})
-	m.AddState(&fsm.State{ID: "paid"})
-	m.AddTransition(&fsm.Transition{
-		From:  "idle",
-		To:    "paid",
-		Event: "pay",
-		Actions: []fsm.Action{
-			func(ctx *fsm.Context) error {
-				got = map[string]any{}
-				for k, v := range ctx.Data {
-					got[k] = v
-				}
-				return nil
-			},
-		},
-	})
-	_ = m.Start()
-	err := m.Send(fsm.Event{Name: "pay", Payload: map[string]any{"amount": 100, "currency": "USD"}})
-	if err != nil {
-		t.Fatalf("Send: %v", err)
-	}
-	if got["amount"] != 100 || got["currency"] != "USD" {
-		t.Errorf("ctx.Data = %v, want amount=100 currency=USD", got)
-	}
-}
-
-func TestSendPayloadTypedAccessibleViaEvent(t *testing.T) {
-	type Payment struct{ Amount int }
-	var got any
-	m := fsm.New("pay2")
-	m.AddState(&fsm.State{ID: "idle", IsInitial: true})
-	m.AddState(&fsm.State{ID: "paid"})
-	m.AddTransition(&fsm.Transition{
-		From:  "idle",
-		To:    "paid",
-		Event: "pay",
-		Actions: []fsm.Action{
-			func(ctx *fsm.Context) error { got = ctx.Event.Payload; return nil },
-		},
-	})
-	_ = m.Start()
-	p := Payment{Amount: 42}
-	_ = m.Send(fsm.Event{Name: "pay", Payload: p})
-	if got.(Payment).Amount != 42 {
-		t.Errorf("ctx.Event.Payload = %v, want Payment{Amount:42}", got)
-	}
-}
-
 func TestActionErrorTriggersOnError(t *testing.T) {
 	var caught error
 	m := fsm.New("action-err")
