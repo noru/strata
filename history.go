@@ -9,6 +9,7 @@ type HistoryEntry struct {
 	From      string
 	To        string
 	Event     string
+	Payload   any
 	Err       error
 }
 
@@ -20,7 +21,7 @@ type History struct {
 
 func newHistory(maxSize int) *History { return &History{maxSize: maxSize} }
 
-func (h *History) record(machineID, from, to, event string, err error) {
+func (h *History) record(machineID, from, to, event string, payload any, err error) {
 	if len(h.entries) >= h.maxSize {
 		h.entries = h.entries[1:]
 	}
@@ -30,6 +31,7 @@ func (h *History) record(machineID, from, to, event string, err error) {
 		From:      from,
 		To:        to,
 		Event:     event,
+		Payload:   payload,
 		Err:       err,
 	})
 }

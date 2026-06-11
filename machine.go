@@ -152,7 +152,7 @@ func (m *Machine) Send(e Event) error {
 		m.hooks.OnEnterState(next, ctx)
 	}
 	if m.history != nil {
-		m.history.record(m.id, ctx.From, ctx.To, e.Name, nil)
+		m.history.record(m.id, ctx.From, ctx.To, e.Name, e.Payload, nil)
 	}
 	if m.hooks.AfterTransition != nil {
 		m.hooks.AfterTransition(ctx)
