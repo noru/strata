@@ -7,6 +7,7 @@ type Machine struct {
 	id          string
 	states      map[string]*State
 	transitions []*Transition
+	knownEvents map[string]bool
 	current     string
 	started     int
 	hooks       *Hooks
@@ -18,9 +19,10 @@ type Machine struct {
 // New creates a new Machine with the given id.
 func New(id string, optFns ...Option) *Machine {
 	m := &Machine{
-		id:     id,
-		states: make(map[string]*State),
-		hooks:  &Hooks{},
+		id:          id,
+		states:      make(map[string]*State),
+		knownEvents: make(map[string]bool),
+		hooks:       &Hooks{},
 	}
 	for _, fn := range optFns {
 		fn(&m.opts)
@@ -47,6 +49,7 @@ func (m *Machine) AddTransition(t *Transition) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.transitions = append(m.transitions, t)
+	m.knownEvents[t.Event] = true
 }
 
 // SetHooks replaces the hooks configuration.
@@ -106,6 +109,9 @@ func (m *Machine) Send(e Event) error {
 	cur := m.states[m.current]
 	if cur.IsFinal {
 		return ErrInFinalState
+	}
+	if !m.knownEvents[e.Name] {
+		return ErrUnknownEvent
 	}
 	t := m.findTransition(m.current, e.Name)
 	if t == nil {

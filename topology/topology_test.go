@@ -390,3 +390,55 @@ func TestIssuesTrap(t *testing.T) {
 		t.Error("machine with trap state should report issues")
 	}
 }
+
+func TestEventGaps(t *testing.T) {
+	// Acyclic machine: a →(next)→ b →(done)→ c(final)
+	//                  a →(skip)→ c
+	// Events: "next", "skip", "done"
+	// Gaps: "a" missing "done"; "b" missing "next" and "skip"
+	m, _ := fsm.NewBuilder("gaps").
+		State("a", fsm.AsInitial()).
+		State("b").
+		State("c", fsm.AsFinal()).
+		Transition("a", "b", "next").
+		Transition("a", "c", "skip").
+		Transition("b", "c", "done").
+		Build()
+
+	report := topology.Analyze(m)
+
+	// EventGaps must not affect Issues() — missing event coverage is informational.
+	if report.Issues() {
+		t.Error("EventGaps should not contribute to Issues()")
+	}
+
+	gapMap := make(map[string][]string)
+	for _, g := range report.EventGaps {
+		gapMap[g.Event] = g.States
+	}
+
+	// "done" only registered from "b" → "a" has a gap
+	if states, ok := gapMap["done"]; !ok {
+		t.Error("expected gap for event 'done'")
+	} else if len(states) != 1 || states[0] != "a" {
+		t.Errorf("gap for 'done': got %v, want [a]", states)
+	}
+
+	// "next" and "skip" only registered from "a" → "b" has gaps for both
+	for _, ev := range []string{"next", "skip"} {
+		if states, ok := gapMap[ev]; !ok {
+			t.Errorf("expected gap for event %q", ev)
+		} else if len(states) != 1 || states[0] != "b" {
+			t.Errorf("gap for %q: got %v, want [b]", ev, states)
+		}
+	}
+
+	// final state "c" must not appear in any gap
+	for _, g := range report.EventGaps {
+		for _, s := range g.States {
+			if s == "c" {
+				t.Errorf("final state 'c' should not appear in EventGaps (event %q)", g.Event)
+			}
+		}
+	}
+}

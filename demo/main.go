@@ -96,7 +96,7 @@ func sendEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := m.Send(fsm.Event{Name: eventName})
-	if err == fsm.ErrTransitionNotFound && m.SubMachine() != nil {
+	if (err == fsm.ErrTransitionNotFound || err == fsm.ErrUnknownEvent) && m.SubMachine() != nil {
 		err = m.SendToSub(fsm.Event{Name: eventName})
 	}
 	resp := map[string]any{"current": m.Current(), "done": m.IsFinished()}

@@ -31,6 +31,19 @@ type Report struct {
 	// NoExitStates lists reachable states from which no final state can be
 	// reached. Empty when the machine defines no final states.
 	NoExitStates []string
+	// EventGaps lists, for each registered event, which reachable non-final
+	// states have no outgoing transition for it. Informational only; these
+	// states will return ErrTransitionNotFound (not ErrUnknownEvent) when that
+	// event is sent. Not included in Issues().
+	EventGaps []EventGap
+}
+
+// EventGap describes a registered event that is unhandled in some reachable states.
+type EventGap struct {
+	// Event is the event name.
+	Event string
+	// States lists reachable non-final states with no transition for this event.
+	States []string
 }
 
 // Issues returns true if the report contains any structural problem.
@@ -70,6 +83,7 @@ func Analyze(m *fsm.Machine) *Report {
 	r.UnreachableStates = collectUnreachable(g, reachable)
 	r.TrapStates = collectTraps(g)
 	r.ShadowTransitions = detectShadows(m)
+	r.EventGaps = collectEventGaps(m, g, reachable)
 	if len(g.finals) > 0 {
 		noExit := collectNoExit(g, reachable)
 		if noExit == nil {
@@ -319,6 +333,51 @@ func detectShadows(m *fsm.Machine) []ShadowTransition {
 		}
 	}
 	return out
+}
+
+// collectEventGaps returns, per event, which reachable non-final states have no
+// outgoing transition for it. Only events that are missing from at least one
+// such state are included.
+func collectEventGaps(m *fsm.Machine, g *graph, reachable map[string]bool) []EventGap {
+	// Collect all registered events and per-state coverage.
+	stateEvents := make(map[string]map[string]bool)
+	allEvents := make(map[string]bool)
+	for _, t := range m.Transitions() {
+		allEvents[t.Event] = true
+		if stateEvents[t.From] == nil {
+			stateEvents[t.From] = make(map[string]bool)
+		}
+		stateEvents[t.From][t.Event] = true
+	}
+	if len(allEvents) == 0 {
+		return nil
+	}
+
+	gapsByEvent := make(map[string][]string)
+	for _, s := range m.States() {
+		if !reachable[s.ID] || s.IsFinal {
+			continue
+		}
+		for ev := range allEvents {
+			if !stateEvents[s.ID][ev] {
+				gapsByEvent[ev] = append(gapsByEvent[ev], s.ID)
+			}
+		}
+	}
+
+	sortedEvents := make([]string, 0, len(gapsByEvent))
+	for ev := range gapsByEvent {
+		sortedEvents = append(sortedEvents, ev)
+	}
+	sort.Strings(sortedEvents)
+
+	gaps := make([]EventGap, 0, len(sortedEvents))
+	for _, ev := range sortedEvents {
+		states := gapsByEvent[ev]
+		sort.Strings(states)
+		gaps = append(gaps, EventGap{Event: ev, States: states})
+	}
+	return gaps
 }
 
 // collectNoExit finds reachable states from which no final state is reachable.

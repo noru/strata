@@ -56,8 +56,8 @@ func TestMachineUnknownEvent(t *testing.T) {
 	m := buildSimpleMachine()
 	_ = m.Start()
 	err := m.Send(fsm.Event{Name: "unknown"})
-	if err != fsm.ErrTransitionNotFound {
-		t.Errorf("expected ErrTransitionNotFound, got %v", err)
+	if err != fsm.ErrUnknownEvent {
+		t.Errorf("expected ErrUnknownEvent, got %v", err)
 	}
 }
 
@@ -67,6 +67,25 @@ func TestMachineDoubleStart(t *testing.T) {
 	err := m.Start()
 	if err != fsm.ErrAlreadyStarted {
 		t.Errorf("expected ErrAlreadyStarted, got %v", err)
+	}
+}
+
+func TestSendUnknownEvent(t *testing.T) {
+	m := buildSimpleMachine()
+	_ = m.Start()
+	err := m.Send(fsm.Event{Name: "nonexistent"})
+	if err != fsm.ErrUnknownEvent {
+		t.Errorf("expected ErrUnknownEvent, got %v", err)
+	}
+}
+
+func TestSendKnownEventWrongState(t *testing.T) {
+	m := buildSimpleMachine()
+	_ = m.Start()
+	// "finish" is registered but only valid from "running", not "idle"
+	err := m.Send(fsm.Event{Name: "finish"})
+	if err != fsm.ErrTransitionNotFound {
+		t.Errorf("expected ErrTransitionNotFound, got %v", err)
 	}
 }
 
