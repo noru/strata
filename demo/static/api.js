@@ -11,6 +11,12 @@ const API = {
   history:   (id)           => fetch('/api/history?machine=' + id).then(r => r.json()),
   mermaid:   (id)           => fetch('/api/mermaid?machine=' + id).then(r => r.text()),
   topology:  (id)           => fetch('/api/topology?machine=' + id).then(r => r.json()),
+  serialize:   (id)       => fetch('/api/serialize?machine=' + id).then(r => r.text()),
+  deserialize: (id, json) => fetch('/api/deserialize?machine=' + id, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: json,
+  }).then(r => r.json()),
   import: (id, mermaidText) => fetch('/api/import', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

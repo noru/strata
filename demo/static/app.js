@@ -114,6 +114,34 @@ async function resetMachine() {
   await loadDiagram(id);
 }
 
+async function exportJSON() {
+  const id = currentMachine();
+  const statusEl = document.getElementById('serialStatus');
+  statusEl.textContent = '';
+  const text = await API.serialize(id);
+  document.getElementById('serialEditor').value = text;
+  statusEl.textContent = 'Exported';
+  setTimeout(() => { statusEl.textContent = ''; }, 2000);
+}
+
+async function importJSON() {
+  const id = currentMachine();
+  const statusEl = document.getElementById('serialStatus');
+  const json = document.getElementById('serialEditor').value.trim();
+  if (!json) { showToast('Paste JSON first'); return; }
+  statusEl.textContent = '';
+  const data = await API.deserialize(id, json);
+  if (data.error) {
+    showToast('Restore failed: ' + data.error);
+    return;
+  }
+  statusEl.textContent = 'Restored to ' + data.current;
+  setTimeout(() => { statusEl.textContent = ''; }, 2500);
+  clearTopologyResults();
+  await refreshState(id);
+  await loadDiagram(id);
+}
+
 async function applyMermaid() {
   const id = currentMachine();
   const mermaidText = document.getElementById('mermaidEditor').value;

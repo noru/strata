@@ -66,6 +66,26 @@ select { padding: 0.3rem 0.6rem; border-radius: 6px; border: 1px solid #94a3b8; 
 #diagramModalBody { width: 100%; }
 #diagramModalBody svg { width: 100%; height: auto; display: block; }
 
+/* ── Serial panel ─────────────────────────────────────────────────────── */
+.serial-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; margin-top: 1.5rem; }
+.serial-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+.serial-header h3 { margin: 0; }
+#serialStatus { font-size: 0.85rem; color: #16a34a; }
+#serialEditor {
+  width: 100%; height: 200px;
+  font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+  font-size: 0.8rem; line-height: 1.5;
+  border: 1px solid #e2e8f0; border-radius: 6px;
+  padding: 0.6rem 0.75rem; resize: vertical; box-sizing: border-box;
+  color: #1e293b; background: #f8fafc; tab-size: 2;
+}
+#serialEditor:focus { outline: none; border-color: #93c5fd; background: white; }
+.serial-hint { font-size: 0.78rem; color: #94a3b8; margin-top: 0.4rem; }
+.btn-serialize   { background: #f0fdf4; border-color: #86efac; color: #16a34a; font-weight: 500; }
+.btn-serialize:hover { background: #dcfce7; }
+.btn-deserialize { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; font-weight: 500; }
+.btn-deserialize:hover { background: #dbeafe; }
+
 /* ── Topology panel ───────────────────────────────────────────────────── */
 .topology-panel { border: 1px solid #e2e8f0; padding: 1rem 1.5rem; border-radius: 10px; background: white; margin-top: 1.5rem; }
 .topology-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }

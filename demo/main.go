@@ -3,12 +3,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 
 	fsm "github.com/noru/strata"
 	"github.com/noru/strata/demo/examples"
 	"github.com/noru/strata/dsl"
+	"github.com/noru/strata/serial"
 	"github.com/noru/strata/topology"
 )
 
@@ -38,6 +40,8 @@ func main() {
 	http.HandleFunc("/api/mermaid", getMermaid)
 	http.HandleFunc("/api/import", importMachine)
 	http.HandleFunc("/api/topology", getTopology)
+	http.HandleFunc("/api/serialize", serializeHandler)
+	http.HandleFunc("/api/deserialize", deserializeHandler)
 	http.Handle("/", noCache(http.FileServer(http.Dir("static"))))
 
 	fmt.Println("Demo running at http://localhost:8080")
@@ -266,6 +270,57 @@ func getTopology(w http.ResponseWriter, r *http.Request) {
 		Issues bool `json:"Issues"`
 	}
 	writeJSON(w, response{Report: report, Issues: report.Issues()})
+}
+
+func serializeHandler(w http.ResponseWriter, r *http.Request) {
+	machineID := r.URL.Query().Get("machine")
+	m, ok := machines[machineID]
+	if !ok {
+		http.Error(w, "machine not found", http.StatusNotFound)
+		return
+	}
+	data, err := serial.MarshalIndent(m)
+	if err != nil {
+		writeJSON(w, map[string]any{"error": err.Error()})
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(data)
+}
+
+func deserializeHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	machineID := r.URL.Query().Get("machine")
+	if _, ok := machines[machineID]; !ok {
+		http.Error(w, "machine not found", http.StatusNotFound)
+		return
+	}
+	data, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeJSON(w, map[string]any{"error": err.Error()})
+		return
+	}
+	m, err := serial.Unmarshal(data)
+	if err != nil {
+		writeJSON(w, map[string]any{"error": err.Error()})
+		return
+	}
+	// if not already positioned via StartAt, start normally
+	if m.Current() == "" {
+		if err := m.Start(); err != nil {
+			writeJSON(w, map[string]any{"error": err.Error()})
+			return
+		}
+	}
+	machines[machineID] = m
+	writeJSON(w, map[string]any{
+		"ok":      true,
+		"current": m.Current(),
+		"previous": m.Previous(),
+	})
 }
 
 func noCache(h http.Handler) http.Handler {

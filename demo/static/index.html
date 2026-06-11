@@ -103,6 +103,22 @@
     <div id="topologyResults"></div>
   </div>
 
+  <div class="serial-panel">
+    <div class="serial-header">
+      <h3>Serialization</h3>
+      <div style="display:flex;gap:0.5rem;align-items:center">
+        <span id="serialStatus"></span>
+        <button class="btn-serialize" onclick="exportJSON()">&#8595; Export JSON</button>
+        <button class="btn-deserialize" onclick="importJSON()">&#8593; Restore</button>
+      </div>
+    </div>
+    <textarea id="serialEditor" spellcheck="false" autocorrect="off"
+              placeholder="Click Export JSON to snapshot the current machine state…"></textarea>
+    <div class="serial-hint">
+      Export captures current state + history-free structure. Edit and click Restore to reload the machine at that position.
+    </div>
+  </div>
+
   <div id="diagramModal" class="modal-overlay hidden" onclick="closeDiagramModal()">
     <div class="modal-content" onclick="event.stopPropagation()">
       <button class="modal-close" onclick="closeDiagramModal()">&#10005;</button>
