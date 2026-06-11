@@ -38,7 +38,7 @@ func main() {
 	http.HandleFunc("/api/mermaid", getMermaid)
 	http.HandleFunc("/api/import", importMachine)
 	http.HandleFunc("/api/topology", getTopology)
-	http.Handle("/", http.FileServer(http.Dir("static")))
+	http.Handle("/", noCache(http.FileServer(http.Dir("static"))))
 
 	fmt.Println("Demo running at http://localhost:8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
@@ -258,6 +258,13 @@ func getTopology(w http.ResponseWriter, r *http.Request) {
 		Issues bool `json:"Issues"`
 	}
 	writeJSON(w, response{Report: report, Issues: report.Issues()})
+}
+
+func noCache(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		h.ServeHTTP(w, r)
+	})
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
