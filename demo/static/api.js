@@ -1,7 +1,11 @@
 // API layer — all fetch calls in one place.
 const API = {
   machines:  ()             => fetch('/api/machines').then(r => r.json()),
-  send:      (id, event)    => fetch('/api/send?machine=' + id + '&event=' + encodeURIComponent(event)).then(r => r.json()),
+  send: (id, event, payload) => {
+    let url = '/api/send?machine=' + id + '&event=' + encodeURIComponent(event);
+    if (payload !== undefined && payload !== '') url += '&payload=' + encodeURIComponent(payload);
+    return fetch(url).then(r => r.json());
+  },
   reset:     (id)           => fetch('/api/reset?machine=' + id).then(r => r.json()),
   startAt:   (id, to, from) => fetch('/api/startat?machine=' + id + '&to=' + encodeURIComponent(to) + (from ? '&from=' + encodeURIComponent(from) : '')).then(r => r.json()),
   history:   (id)           => fetch('/api/history?machine=' + id).then(r => r.json()),

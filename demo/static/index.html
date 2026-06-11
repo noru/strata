@@ -33,6 +33,11 @@
       </div>
       <h3>Send Event</h3>
       <div id="eventButtons"></div>
+      <div style="margin-top:0.6rem;display:flex;align-items:center;gap:0.4rem">
+        <label style="font-size:0.8rem;color:#64748b;white-space:nowrap">Payload&nbsp;(JSON)</label>
+        <input id="payloadInput" type="text" placeholder='{"items":2,"total":49.9}'
+               style="flex:1;font-family:monospace;font-size:0.8rem;padding:0.25rem 0.4rem;border:1px solid #e2e8f0;border-radius:5px;background:#f8fafc">
+      </div>
       <button class="btn-reset" style="margin-top:0.75rem" onclick="resetMachine()">&#8634; Reset</button>
 
       <details style="margin-top:1rem">

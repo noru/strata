@@ -122,9 +122,17 @@ func sendEvent(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "machine not found", http.StatusNotFound)
 		return
 	}
-	err := m.Send(fsm.Event{Name: eventName})
+	var payload any
+	if raw := r.URL.Query().Get("payload"); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+			writeJSON(w, map[string]any{"error": "invalid payload JSON: " + err.Error()})
+			return
+		}
+	}
+	e := fsm.Event{Name: eventName, Payload: payload}
+	err := m.Send(e)
 	if (err == fsm.ErrTransitionNotFound || err == fsm.ErrUnknownEvent) && m.SubMachine() != nil {
-		err = m.SendToSub(fsm.Event{Name: eventName})
+		err = m.SendToSub(e)
 	}
 	resp := map[string]any{"current": m.Current(), "done": m.IsFinished()}
 	if sub := m.SubMachine(); sub != nil {

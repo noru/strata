@@ -84,9 +84,12 @@ async function refreshHistory(id) {
     el.innerHTML = '<em style="color:#94a3b8">No transitions yet</em>';
     return;
   }
-  el.innerHTML = [...entries].reverse().map(e =>
-    `<div>${e.From} &rarr; <strong>${e.To}</strong> <span style="color:#64748b">[${e.Event}]</span></div>`
-  ).join('');
+  el.innerHTML = [...entries].reverse().map(e => {
+    const payloadStr = e.Payload != null
+      ? `<span class="history-payload">${JSON.stringify(e.Payload)}</span>`
+      : '';
+    return `<div>${e.From} &rarr; <strong>${e.To}</strong> <span style="color:#64748b">[${e.Event}]</span>${payloadStr}</div>`;
+  }).join('');
 }
 
 function renderButtons(events) {
@@ -97,8 +100,9 @@ function renderButtons(events) {
 
 async function sendEvent(event) {
   const id = currentMachine();
-  const data = await API.send(id, event);
-  if (data.error) showToast('Invalid event "' + event + '": ' + data.error);
+  const payload = document.getElementById('payloadInput').value.trim();
+  const data = await API.send(id, event, payload || undefined);
+  if (data.error) showToast('"' + event + '" failed: ' + data.error);
   await refreshState(id);
 }
 
